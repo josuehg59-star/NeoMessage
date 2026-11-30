@@ -1905,7 +1905,7 @@
             </div>
 
             <div style="font-size: 11px; color: var(--neon-green); font-weight: bold; margin-bottom: 16px;">
-                ⚡ Enlace permanente y directo a la versión oficial v3.48
+                ⚡ Enlace permanente y directo a la versión oficial v3.49
             </div>
 
             <div style="display: flex; flex-direction: column; gap: 10px;">
@@ -6223,13 +6223,7 @@
                         } else {
                             mergedMap[mid] = cm;
                         }
-                        // LIMPIEZA SEGURA DE TRÁNSITO EN FIREBASE (0 GB EN NUBE SIN BORRAR NADA DE LA PC)
-                        const ageMs = Date.now() - (Number(cm.timestamp) || 0);
-                        const isReadByBoth = (cm.readBy && Object.keys(cm.readBy).length > 1 && ageMs > 3600 * 1000);
-                        const isVeryOld = ageMs > 24 * 3600 * 1000;
-                        if (isReadByBoth || isVeryOld) {
-                            db.ref(`chats/${currentChatId}/messages/${mid}`).remove().catch(() => {});
-                        }
+                        // Mensajes leídos y entregados permanecen para siempre (estilo WhatsApp)
                     }
                 });
 
@@ -8867,7 +8861,7 @@ function forwardMessageToChat(t, textPayload) {
         <div class="dialog-card" style="max-width: 440px; text-align: center; border: 2px solid #00FF7F; box-shadow: 0 0 35px rgba(0, 255, 127, 0.45); padding: 24px;">
             <div style="font-size: 42px; margin-bottom: 8px;">🚀</div>
             <h3 style="color: #00FF7F; margin: 0 0 6px 0; font-size: 20px; font-weight: 900;">¡Nueva Versión de NeoMessage!</h3>
-            <div id="updateVersionBadge" style="display: inline-block; background: rgba(0, 255, 127, 0.15); color: #00FF7F; font-weight: bold; font-size: 13px; padding: 4px 14px; border-radius: 20px; border: 1px solid #00FF7F; margin-bottom: 12px;">v3.48 Disponible</div>
+            <div id="updateVersionBadge" style="display: inline-block; background: rgba(0, 255, 127, 0.15); color: #00FF7F; font-weight: bold; font-size: 13px; padding: 4px 14px; border-radius: 20px; border: 1px solid #00FF7F; margin-bottom: 12px;">v3.49 Disponible</div>
             
             <div style="text-align: left; font-size: 12px; color: #94A3B8; margin-bottom: 4px; font-weight: bold;">Novedades y Mejoras:</div>
             <div id="updateChangelogText" style="background: #0F172A; border: 1px solid #334155; border-radius: 10px; padding: 12px; font-size: 13px; color: #CBD5E1; text-align: left; line-height: 1.5; margin-bottom: 16px; max-height: 140px; overflow-y: auto;">
@@ -9690,7 +9684,7 @@ function forwardMessageToChat(t, textPayload) {
         // SISTEMA DE ACTUALIZACIÓN AUTOMÁTICA PARA PC (WINDOWS) Y WEB
         // =========================================================================
         const CURRENT_APP_VERSION_CODE = 56;
-        const CURRENT_APP_VERSION_NAME = "3.48";
+        const CURRENT_APP_VERSION_NAME = "3.49";
         let updateCountdownTimer = null;
         let pendingUpdateData = null;
 

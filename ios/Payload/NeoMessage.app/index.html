@@ -5882,13 +5882,7 @@
                         } else {
                             mergedMap[mid] = cm;
                         }
-                        // LIMPIEZA SEGURA DE TRÁNSITO EN FIREBASE (0 GB EN NUBE SIN BORRAR NADA DE LA PC)
-                        const ageMs = Date.now() - (Number(cm.timestamp) || 0);
-                        const isReadByBoth = (cm.readBy && Object.keys(cm.readBy).length > 1 && ageMs > 3600 * 1000);
-                        const isVeryOld = ageMs > 24 * 3600 * 1000;
-                        if (isReadByBoth || isVeryOld) {
-                            db.ref(`chats/${currentChatId}/messages/${mid}`).remove().catch(() => {});
-                        }
+                        // Mensajes leídos y entregados permanecen para siempre (estilo WhatsApp)
                     }
                 });
 

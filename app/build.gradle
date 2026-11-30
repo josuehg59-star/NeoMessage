@@ -11,8 +11,8 @@ android {
         applicationId "com.josuedev.neomessage"
         minSdk 24
         targetSdk 34
-        versionCode 58
-        versionName "3.48-SOVEREIGN"
+        versionCode 59
+        versionName "3.49-SOVEREIGN"
 
         multiDexEnabled true
         ndk {

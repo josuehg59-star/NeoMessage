@@ -230,7 +230,12 @@ fun ChatRoomScreen(
                             if (idx == -1) {
                                 firebaseMessages.add(cloud)
                             } else {
-                                firebaseMessages[idx] = cloud
+                                val cur = firebaseMessages[idx]
+                                firebaseMessages[idx] = cloud.copy(
+                                    readBy = if (cur.readBy.isNotEmpty()) cur.readBy else cloud.readBy,
+                                    deliveredTo = if (cur.deliveredTo.isNotEmpty()) cur.deliveredTo else cloud.deliveredTo,
+                                    reactions = if (cur.reactions.isNotEmpty()) cur.reactions else cloud.reactions
+                                )
                             }
                         }
                         firebaseMessages.sortBy { it.timestamp }
@@ -268,13 +273,7 @@ fun ChatRoomScreen(
                                 context.getSharedPreferences("NeoLastRead", Context.MODE_PRIVATE)
                                     .edit().putLong(chatId, System.currentTimeMillis()).apply()
                             } catch (_: Exception) {}
-                            // LIMPIEZA SEGURA DE TRÁNSITO EN FIREBASE (0 GB EN NUBE SIN BORRAR NADA DEL CELULAR)
-                            val age = System.currentTimeMillis() - m.timestamp
-                            val isOld = age > 24 * 3600 * 1000L
-                            val isReadByBoth = m.readBy.size > 1 && age > 3600 * 1000L
-                            if (isOld || isReadByBoth) {
-                                try { database.child(m.id).removeValue() } catch (_: Exception) {}
-                            }
+// Mensajes permanentes en Firebase y SQLite (estilo WhatsApp)
                         }
                         if (NeoUtils.sanitizeId(m.senderId).takeLast(10) != cleanMyId.takeLast(10) && m.deliveredTo[cleanMyId] != true) {
                             try { database.child(m.id).child("deliveredTo").child(cleanMyId).setValue(true) } catch (_: Exception) {}
@@ -321,7 +320,7 @@ fun ChatRoomScreen(
                     NetworkConfig.handleDatabaseError(error)
                 }
             }
-            database.limitToLast(50).addChildEventListener(listener)
+            database.limitToLast(300).addChildEventListener(listener)
         } catch (_: Exception) {}
 
         // 3. ESCUCHA ACTIVA DE RELAY SOBERANO ($0.00 COSTO)

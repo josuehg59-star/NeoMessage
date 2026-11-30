@@ -16,7 +16,9 @@ data class MessageEntity(
     val expiryTime: Long? = null,
     val isStarred: Boolean = false,
     val replyToText: String? = null,
-    val replyToSender: String? = null
+    val replyToSender: String? = null,
+    val isRead: Boolean = false,
+    val isDelivered: Boolean = false
 )
 
 @Dao
@@ -49,7 +51,7 @@ interface MessageDao {
     suspend fun deleteExpiredMessages(now: Long)
 }
 
-@Database(entities = [MessageEntity::class], version = 1, exportSchema = false)
+@Database(entities = [MessageEntity::class], version = 2, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun messageDao(): MessageDao
 
@@ -84,7 +86,9 @@ fun CloudMessage.toEntity(chatId: String): MessageEntity = MessageEntity(
     expiryTime = expiryTime,
     isStarred = isStarred,
     replyToText = replyToText,
-    replyToSender = replyToSender
+    replyToSender = replyToSender,
+    isRead = readBy.isNotEmpty(),
+    isDelivered = deliveredTo.isNotEmpty()
 )
 
 fun MessageEntity.toCloud(): CloudMessage = CloudMessage(
@@ -97,5 +101,7 @@ fun MessageEntity.toCloud(): CloudMessage = CloudMessage(
     expiryTime = expiryTime,
     isStarred = isStarred,
     replyToText = replyToText,
-    replyToSender = replyToSender
+    replyToSender = replyToSender,
+    readBy = if (isRead) mapOf("read" to true) else emptyMap(),
+    deliveredTo = if (isDelivered) mapOf("delivered" to true) else emptyMap()
 )
