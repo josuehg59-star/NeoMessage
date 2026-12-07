@@ -18,7 +18,9 @@ data class MessageEntity(
     val replyToText: String? = null,
     val replyToSender: String? = null,
     val isRead: Boolean = false,
-    val isDelivered: Boolean = false
+    val isDelivered: Boolean = false,
+    val isEdited: Boolean = false,
+    val reactionsRaw: String = ""
 )
 
 @Dao
@@ -51,7 +53,7 @@ interface MessageDao {
     suspend fun deleteExpiredMessages(now: Long)
 }
 
-@Database(entities = [MessageEntity::class], version = 2, exportSchema = false)
+@Database(entities = [MessageEntity::class], version = 3, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun messageDao(): MessageDao
 
@@ -88,20 +90,33 @@ fun CloudMessage.toEntity(chatId: String): MessageEntity = MessageEntity(
     replyToText = replyToText,
     replyToSender = replyToSender,
     isRead = readBy.isNotEmpty(),
-    isDelivered = deliveredTo.isNotEmpty()
+    isDelivered = deliveredTo.isNotEmpty(),
+    isEdited = isEdited,
+    reactionsRaw = reactions.entries.joinToString("|") { "${it.key}:${it.value}" }
 )
 
-fun MessageEntity.toCloud(): CloudMessage = CloudMessage(
-    id = id,
-    text = text,
-    timestamp = timestamp,
-    senderId = senderId,
-    senderName = senderName,
-    isDeletedForEveryone = isDeletedForEveryone,
-    expiryTime = expiryTime,
-    isStarred = isStarred,
-    replyToText = replyToText,
-    replyToSender = replyToSender,
-    readBy = if (isRead) mapOf("read" to true) else emptyMap(),
-    deliveredTo = if (isDelivered) mapOf("delivered" to true) else emptyMap()
-)
+fun MessageEntity.toCloud(): CloudMessage {
+    val parsedReactions = if (reactionsRaw.isNotBlank()) {
+        reactionsRaw.split("|").mapNotNull {
+            val parts = it.split(":", limit = 2)
+            if (parts.size == 2) parts[0] to parts[1] else null
+        }.toMap()
+    } else emptyMap()
+
+    return CloudMessage(
+        id = id,
+        text = text,
+        timestamp = timestamp,
+        senderId = senderId,
+        senderName = senderName,
+        isDeletedForEveryone = isDeletedForEveryone,
+        expiryTime = expiryTime,
+        isStarred = isStarred,
+        replyToText = replyToText,
+        replyToSender = replyToSender,
+        isEdited = isEdited,
+        reactions = parsedReactions,
+        readBy = if (isRead) mapOf("read" to true) else emptyMap(),
+        deliveredTo = if (isDelivered) mapOf("delivered" to true) else emptyMap()
+    )
+}

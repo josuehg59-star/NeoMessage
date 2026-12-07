@@ -15,20 +15,28 @@ import java.util.concurrent.TimeUnit
 import java.util.regex.Pattern
 
 /**
- * ⚡ MOTOR DE IA SOBERANA PARA INVESTIGACIÓN Y TAREAS (ESTILO META AI / CHATGPT)
+ * ⚡ MOTOR DE IA SOBERANA PARA INVESTIGACIÓN, DISEÑO Y TAREAS (ESTILO META AI SUPERIOR)
  * - 100% Gratuito, Cero publicidad, Cero costo por tokens.
- * - Modo 1: Enciclopedia de conocimiento universal abierta y exhaustiva (Wikipedia Full Extracts Engine).
- * - Modo 2: Recetario gastronómico inteligente paso a paso con ingredientes y tiempos (NeoRecipeBook).
- * - Modo 3: Gemini 1.5/2.0 Flash gratuito (Google AI Studio - 1,500 consultas/día gratis).
+ * - Modo Diseño Gráfico: Logos, Volantes/Flyers, Stickers e Imágenes con Sana/Flux.
+ * - Modo Redacción Mágica: Mejora de mensajes (Formal, Ventas, Ortografía).
+ * - Modo Conocimiento Universal: Wikipedia Full Extracts Engine + Recetario Inteligente.
+ * - Modo Gemini Flash: Razonamiento avanzado libre con Google AI Studio.
  */
+data class AiResult(
+    val text: String,
+    val imageUrl: String? = null,
+    val isImage: Boolean = false,
+    val prompt: String = ""
+)
+
 object NeoAiEngine {
     private const val TAG = "NEO_AI"
     private const val PREFS_NAME = "neo_ai_prefs"
     private const val KEY_GEMINI_KEY = "gemini_api_key"
 
     private val httpClient = OkHttpClient.Builder()
-        .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(20, TimeUnit.SECONDS)
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
         .build()
 
     fun getGeminiKey(context: Context): String {
@@ -43,36 +51,228 @@ object NeoAiEngine {
             .apply()
     }
 
-    suspend fun queryAi(context: Context, userPrompt: String): String = withContext(Dispatchers.IO) {
-        val cleanPrompt = userPrompt.trim()
-        if (cleanPrompt.isBlank()) return@withContext "Por favor escribe una consulta o tema para investigar."
+    fun isImageGenerationQuery(prompt: String): Boolean {
+        val lower = prompt.lowercase().trim()
+        return lower.startsWith("/imagine") ||
+               lower.startsWith("/diseña") ||
+               lower.startsWith("/crea") ||
+               lower.startsWith("diseña") ||
+               lower.startsWith("dibuja") ||
+               lower.startsWith("genera una imagen") ||
+               lower.startsWith("crea una imagen") ||
+               lower.startsWith("crea un logo") ||
+               lower.startsWith("diseña un logo") ||
+               lower.startsWith("crea un flyer") ||
+               lower.startsWith("diseña un volante") ||
+               lower.contains("logo para") ||
+               lower.contains("volante para") ||
+               lower.contains("flyer para") ||
+               lower.contains("haz un dibujo") ||
+               lower.contains("genera imagen")
+    }
 
-        // 1. Detectar si el usuario está pidiendo una receta de cocina
+    suspend fun generateDesignOrImage(context: Context, userPrompt: String): AiResult = withContext(Dispatchers.IO) {
+        try {
+            var clean = userPrompt.trim()
+            val prefixes = listOf(
+                "/imagine", "/diseña", "/crea", 
+                "diseña un logo para", "diseña un logo", 
+                "diseña un volante para", "diseña un volante", "diseña", 
+                "crea un logo para", "crea un logo", 
+                "crea un flyer para", "crea un volante", 
+                "crea una imagen de", "genera una imagen de", "genera imagen de", 
+                "haz un dibujo de", "dibuja"
+            )
+            for (p in prefixes) {
+                if (clean.lowercase().startsWith(p)) {
+                    clean = clean.substring(p.length).trim()
+                    break
+                }
+            }
+            if (clean.isBlank()) clean = userPrompt.trim()
+
+            val isLogo = userPrompt.lowercase().contains("logo")
+            val isFlyer = userPrompt.lowercase().contains("volante") || userPrompt.lowercase().contains("flyer") || userPrompt.lowercase().contains("anuncio") || userPrompt.lowercase().contains("poster")
+            val isSticker = userPrompt.lowercase().contains("sticker") || userPrompt.lowercase().contains("pegatina")
+
+            // 1. Traducir al inglés para máxima precisión de generación
+            var englishPrompt = translateToEnglish(clean)
+            if (englishPrompt.isBlank()) englishPrompt = clean
+
+            // 2. Enriquecer con directivas de diseño gráfico profesional
+            val enhancedPrompt = when {
+                isLogo -> "$englishPrompt, modern graphic logo design, vector art, minimalist iconic brand, sharp clean lines, 8k resolution, professional branding"
+                isFlyer -> "$englishPrompt, commercial advertising poster flyer design, bold typography, eye-catching layout, high resolution graphic design"
+                isSticker -> "$englishPrompt, cute die-cut sticker, bold outline contour, vibrant colors, clean isolated background, vector illustration"
+                else -> "$englishPrompt, ultra high quality, photorealistic, vibrant colors, detailed, 8k resolution"
+            }
+
+            val encoded = URLEncoder.encode(enhancedPrompt, "UTF-8")
+            val imageUrl = "https://image.pollinations.ai/prompt/$encoded?model=sana"
+
+            val caption = when {
+                isLogo -> "🎨 *Logo Diseñado por NeoAI*\nConcepto: \"$clean\"\nListo para compartir o usar en tu marca."
+                isFlyer -> "📢 *Volante Publicitario Creado por NeoAI*\nCampaña: \"$clean\"\nListo para imprimir o publicar en redes."
+                isSticker -> "🏷️ *Sticker Personalizado NeoAI*\nIdea: \"$clean\""
+                else -> "✨ *Diseño Creado por NeoAI*\nIdea: \"$clean\""
+            }
+
+            AiResult(
+                text = caption,
+                imageUrl = imageUrl,
+                isImage = true,
+                prompt = clean
+            )
+        } catch (e: Exception) {
+            Log.e(TAG, "Image generation error: ${e.message}")
+            AiResult(
+                text = "⚠️ No fue posible generar la imagen en este momento. Por favor intenta con otra descripción.",
+                isImage = false
+            )
+        }
+    }
+
+    private fun translateToEnglish(text: String): String {
+        return try {
+            val encoded = URLEncoder.encode(text, "UTF-8")
+            val url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=en&dt=t&q=$encoded"
+            val req = Request.Builder().url(url).header("User-Agent", "Mozilla/5.0").build()
+            val resp = httpClient.newCall(req).execute()
+            if (resp.isSuccessful) {
+                val jsonStr = resp.body?.string() ?: ""
+                val arr = JSONArray(jsonStr)
+                val parts = arr.optJSONArray(0)
+                val sb = java.lang.StringBuilder()
+                if (parts != null) {
+                    for (i in 0 until parts.length()) {
+                        val p = parts.optJSONArray(i)
+                        if (p != null) {
+                            sb.append(p.optString(0, ""))
+                        }
+                    }
+                }
+                sb.toString().trim()
+            } else {
+                text
+            }
+        } catch (e: Exception) {
+            text
+        }
+    }
+
+    suspend fun improveDraftText(context: Context, originalText: String, style: String): String = withContext(Dispatchers.IO) {
+        if (originalText.isBlank()) return@withContext originalText
+
+        val geminiKey = getGeminiKey(context)
+        val instruction = when (style.uppercase()) {
+            "FORMAL" -> "Reescribe el siguiente mensaje en tono muy formal, elegante, respetuoso y profesional para un cliente o jefe importante: \"$originalText\". Devuelve ÚNICAMENTE el texto final redactado, sin explicaciones, sin saludos extras, ni comillas."
+            "VENTAS" -> "Reescribe el siguiente mensaje como un experto en ventas y persuasión comercial (llamativo, convincente, que invite a la compra inmediata): \"$originalText\". Devuelve ÚNICAMENTE el texto final redactado, sin explicaciones ni comillas."
+            "ORTOGRAFIA" -> "Corrige la ortografía, acentuación, puntuación y gramática del siguiente mensaje manteniendo exactamente la misma idea natural: \"$originalText\". Devuelve ÚNICAMENTE el texto corregido sin explicaciones ni comillas."
+            else -> "Mejora la redacción de este mensaje para que sea muy claro, amigable y bien escrito: \"$originalText\". Devuelve ÚNICAMENTE el texto mejorado sin comillas."
+        }
+
+        if (geminiKey.isNotEmpty()) {
+            val res = queryGeminiRaw(geminiKey, instruction)
+            if (!res.isNullOrBlank()) return@withContext res.trim()
+        }
+
+        return@withContext enhanceTextLocally(originalText, style)
+    }
+
+    private fun enhanceTextLocally(text: String, style: String): String {
+        var res = text.trim()
+        if (res.isEmpty()) return res
+        // Capitalizar primera letra
+        res = res.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+        // Asegurar punto final
+        if (!res.endsWith(".") && !res.endsWith("!") && !res.endsWith("?")) res += "."
+
+        return when (style.uppercase()) {
+            "FORMAL" -> "Estimado(a), le informo cordialmente: $res Quedo a sus órdenes para cualquier detalle."
+            "VENTAS" -> "¡Gran oportunidad! 🌟 $res ¡Aprovecha hoy mismo antes de que se agote!"
+            "ORTOGRAFIA" -> res
+            else -> res
+        }
+    }
+
+    suspend fun queryAiDetailed(context: Context, userPrompt: String): AiResult = withContext(Dispatchers.IO) {
+        val cleanPrompt = userPrompt.trim()
+        if (cleanPrompt.isBlank()) return@withContext AiResult("Por favor escribe una consulta o tema para investigar.")
+
+        // 1. Detectar si el usuario pide diseñar o crear una imagen/logo/volante
+        if (isImageGenerationQuery(cleanPrompt)) {
+            return@withContext generateDesignOrImage(context, cleanPrompt)
+        }
+
+        // 2. Detectar si el usuario está pidiendo una receta de cocina
         if (NeoRecipeBook.isRecipeQuery(cleanPrompt)) {
             val geminiKey = getGeminiKey(context)
             if (geminiKey.isNotEmpty()) {
                 val geminiRecipe = queryGemini(geminiKey, "Dame la receta completa y auténtica de: $cleanPrompt. Incluye: 1. Tiempo y porciones, 2. Lista completa de ingredientes con cantidades exactas, 3. Preparación paso a paso numerada y muy detallada, 4. Consejos y secretos del chef para el mejor sabor.")
                 if (!geminiRecipe.isNullOrBlank()) {
-                    return@withContext geminiRecipe
+                    return@withContext AiResult(geminiRecipe)
                 }
             }
-            // Si no hay Gemini o falló, usamos el recetario gastronómico soberano
             val recipe = NeoRecipeBook.findRecipe(cleanPrompt)
-            return@withContext NeoRecipeBook.formatRecipeResponse(recipe)
+            return@withContext AiResult(NeoRecipeBook.formatRecipeResponse(recipe))
         }
 
         val geminiKey = getGeminiKey(context)
 
-        // 2. Si el usuario configuró su clave gratuita de Gemini, usamos Gemini Flash
+        // 3. Si el usuario configuró su clave gratuita de Gemini, usamos Gemini Flash
         if (geminiKey.isNotEmpty()) {
             val geminiResult = queryGemini(geminiKey, cleanPrompt)
             if (geminiResult != null && geminiResult.isNotBlank()) {
-                return@withContext geminiResult
+                return@withContext AiResult(geminiResult)
             }
         }
 
-        // 3. Si no hay clave de Gemini o falló, usamos el motor enciclopédico de investigación COMPLETA
-        return@withContext queryUniversalKnowledge(cleanPrompt)
+        // 4. Si no hay clave de Gemini o falló, usamos el motor enciclopédico de investigación COMPLETA
+        return@withContext AiResult(queryUniversalKnowledge(cleanPrompt))
+    }
+
+    suspend fun queryAi(context: Context, userPrompt: String): String = withContext(Dispatchers.IO) {
+        val res = queryAiDetailed(context, userPrompt)
+        if (res.isImage && res.imageUrl != null) {
+            "[Media] ${res.imageUrl}\n${res.text}"
+        } else {
+            res.text
+        }
+    }
+
+    fun queryGeminiRaw(apiKey: String, instruction: String): String? {
+        return try {
+            val url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=$apiKey"
+            val jsonPayload = JSONObject().apply {
+                val contents = JSONArray()
+                val contentObj = JSONObject()
+                val parts = JSONArray()
+                val partObj = JSONObject()
+                partObj.put("text", instruction)
+                parts.put(partObj)
+                contentObj.put("parts", parts)
+                contents.put(contentObj)
+                put("contents", contents)
+            }
+
+            val body = jsonPayload.toString().toRequestBody("application/json; charset=utf-8".toMediaTypeOrNull())
+            val request = Request.Builder().url(url).post(body).build()
+
+            val response = httpClient.newCall(request).execute()
+            if (!response.isSuccessful) return null
+
+            val resStr = response.body?.string() ?: return null
+            val resObj = JSONObject(resStr)
+            val candidates = resObj.optJSONArray("candidates") ?: return null
+            if (candidates.length() == 0) return null
+            val content = candidates.getJSONObject(0).optJSONObject("content") ?: return null
+            val partsArr = content.optJSONArray("parts") ?: return null
+            if (partsArr.length() == 0) return null
+            partsArr.getJSONObject(0).optString("text", "")
+        } catch (e: Exception) {
+            Log.e(TAG, "Gemini raw error: ${e.message}")
+            null
+        }
     }
 
     /**

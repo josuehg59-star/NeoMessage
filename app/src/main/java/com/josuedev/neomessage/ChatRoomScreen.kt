@@ -401,6 +401,9 @@ fun ChatRoomScreen(
     var forwardingMsg by remember { mutableStateOf<CloudMessage?>(null) }
     var replyingTo by remember { mutableStateOf<CloudMessage?>(null) }
     var editingMessage by remember { mutableStateOf<CloudMessage?>(null) }
+    var showNeoAiInChat by remember { mutableStateOf(false) }
+    var neoAiChatResult by remember { mutableStateOf("") }
+    var isNeoAiProcessing by remember { mutableStateOf(false) }
     var editTextValue by remember { mutableStateOf("") }
     var showDisappearingDialog by remember { mutableStateOf(false) }
     var isLocked by remember { mutableStateOf(false) }
@@ -2193,6 +2196,123 @@ fun ChatRoomScreen(
             },
             confirmButton = {},
             dismissButton = { TextButton(onClick = { forwardingMsg = null }) { Text("CANCELAR", color = Color.Gray) } }
+        )
+    }
+
+    
+    // ========== DIÁLOGO NEOAI EN CHAT ==========
+    if (showNeoAiInChat) {
+        var neoAiInput by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showNeoAiInChat = false },
+            containerColor = Color(0xFF0F172A),
+            title = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.AutoAwesome, null, tint = Color(0xFF00BFFF))
+                    Spacer(Modifier.width(8.dp))
+                    Text("✦ NeoAI en Chat", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Pregúntale algo a NeoAI o pide que mejore tu mensaje:", color = Color.LightGray, fontSize = 13.sp)
+                    
+                    // Chips rápidos para mejorar el texto actual
+                    if (messageText.isNotBlank()) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("✍️ Formal" to "FORMAL", "💰 Ventas" to "VENTAS", "📝 Ortografía" to "ORTOGRAFIA").forEach { (label, style) ->
+                                SuggestionChip(
+                                    onClick = {
+                                        isNeoAiProcessing = true
+                                        coroutineScope.launch {
+                                            val improved = NeoAiEngine.improveDraftText(context, messageText, style)
+                                            messageText = improved
+                                            isNeoAiProcessing = false
+                                            showNeoAiInChat = false
+                                            Toast.makeText(context, "✨ Mensaje mejorado", Toast.LENGTH_SHORT).show()
+                                        }
+                                    },
+                                    label = { Text(label, fontSize = 11.sp, color = Color.White) },
+                                    colors = SuggestionChipDefaults.suggestionChipColors(containerColor = Color(0xFF1E293B)),
+                                    border = BorderStroke(1.dp, Color(0xFF8B5CF6).copy(0.5f))
+                                )
+                            }
+                        }
+                    }
+                    
+                    OutlinedTextField(
+                        value = neoAiInput,
+                        onValueChange = { neoAiInput = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text("Ej: resume los mensajes, redacta una cotización...", color = Color.Gray, fontSize = 12.sp) },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = Color.White,
+                            unfocusedTextColor = Color.White,
+                            focusedBorderColor = Color(0xFF00BFFF)
+                        ),
+                        maxLines = 3
+                    )
+                    
+                    if (neoAiChatResult.isNotBlank()) {
+                        Surface(
+                            color = Color(0xFF1E293B),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Text("Respuesta NeoAI:", color = Color(0xFF00BFFF), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.height(4.dp))
+                                Text(neoAiChatResult, color = Color.White, fontSize = 13.sp)
+                                Spacer(Modifier.height(8.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(
+                                        onClick = {
+                                            messageText = neoAiChatResult
+                                            neoAiChatResult = ""
+                                            showNeoAiInChat = false
+                                        },
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00FF7F)),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Text("📋 Usar como mensaje", color = Color.Black, fontSize = 12.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    
+                    if (isNeoAiProcessing) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), color = Color(0xFF00FF7F), strokeWidth = 2.dp)
+                            Spacer(Modifier.width(8.dp))
+                            Text("NeoAI procesando...", color = Color(0xFF00FF7F), fontSize = 12.sp)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (neoAiInput.isNotBlank() && !isNeoAiProcessing) {
+                            isNeoAiProcessing = true
+                            coroutineScope.launch {
+                                val result = NeoAiEngine.queryAi(context, neoAiInput)
+                                neoAiChatResult = result
+                                isNeoAiProcessing = false
+                            }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00BFFF)),
+                    enabled = !isNeoAiProcessing
+                ) {
+                    Text("Preguntar", color = Color.Black, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showNeoAiInChat = false; neoAiChatResult = "" }) {
+                    Text("Cerrar", color = Color.Gray)
+                }
+            }
         )
     }
 
