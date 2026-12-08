@@ -293,7 +293,7 @@ fun LoginView(
                                         registeredOwnerName = existing
                                         boundDeviceId = devId
                                         boundDeviceModel = devMod
-                                        savedSecurityPin = secPin?.takeIf { it.length == 6 }
+                                        savedSecurityPin = secPin?.takeIf { NeoSecurityUtils.isPinSet(it) }
                                         if (!existing.isNullOrBlank()) {
                                             name = existing
                                         }
@@ -378,7 +378,7 @@ fun LoginView(
                                 android.widget.Toast.makeText(context, "Ingresa el PIN de 6 dígitos completo.", android.widget.Toast.LENGTH_SHORT).show()
                                 return@Button
                             }
-                            if (pin != savedSecurityPin) {
+                            if (!NeoSecurityUtils.verifyPin(pin, savedSecurityPin, phone)) {
                                 securityErrorMsg = "❌ PIN INCORRECTO. Acceso denegado: Este número pertenece a otro teléfono físico."
                                 android.widget.Toast.makeText(context, securityErrorMsg, android.widget.Toast.LENGTH_LONG).show()
                                 return@Button
@@ -492,7 +492,7 @@ fun LoginView(
                                     android.widget.Toast.makeText(context, "Ingresa tu PIN de 6 dígitos.", android.widget.Toast.LENGTH_SHORT).show()
                                     return@Button
                                 }
-                                if (pin != savedSecurityPin) {
+                                if (!NeoSecurityUtils.verifyPin(pin, savedSecurityPin, phone)) {
                                     android.widget.Toast.makeText(context, "❌ PIN incorrecto.", android.widget.Toast.LENGTH_SHORT).show()
                                     return@Button
                                 }

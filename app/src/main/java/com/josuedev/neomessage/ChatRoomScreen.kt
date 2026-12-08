@@ -273,7 +273,22 @@ fun ChatRoomScreen(
                                 context.getSharedPreferences("NeoLastRead", Context.MODE_PRIVATE)
                                     .edit().putLong(chatId, System.currentTimeMillis()).apply()
                             } catch (_: Exception) {}
-// Mensajes permanentes en Firebase y SQLite (estilo WhatsApp)
+
+                            // NEOGRID BUZÓN LIMPIO CON ACK SEGURO:
+                            // 1. Confirmar que este celular ya guardó su copia permanente en SQLite Room
+                            val myKey = cleanMyId.takeLast(10)
+                            val sender10 = NeoUtils.sanitizeId(m.senderId).takeLast(10)
+                            if (myKey.isNotEmpty() && sender10 != myKey) {
+                                try { database.child(m.id).child("savedLocallyBy").child(myKey).setValue(true) } catch (_: Exception) {}
+                            }
+                            // 2. Auto-limpiar SOLO del buzón de Firebase si ya tiene ACK local confirmado + >24h de cortesía para PC
+                            //    (o >7 días vencido en tránsito). NUNCA se borra del SQLite local del celular ni del IndexedDB de la PC.
+                            val ageMs = System.currentTimeMillis() - m.timestamp
+                            val ackDelivered = m.deliveredTo.isNotEmpty() || m.readBy.isNotEmpty()
+                            val safeToPurgeRelay = (ackDelivered && ageMs > 24L * 3600L * 1000L) || (ageMs > 7L * 24L * 3600L * 1000L)
+                            if (safeToPurgeRelay && !m.isStarred) {
+                                try { database.child(m.id).removeValue() } catch (_: Exception) {}
+                            }
                         }
                         if (NeoUtils.sanitizeId(m.senderId).takeLast(10) != cleanMyId.takeLast(10) && m.deliveredTo[cleanMyId] != true) {
                             try { database.child(m.id).child("deliveredTo").child(cleanMyId).setValue(true) } catch (_: Exception) {}

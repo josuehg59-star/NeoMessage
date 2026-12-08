@@ -1,0 +1,45 @@
+{
+  "rules": {
+    ".read": "auth != null",
+    ".write": "auth != null",
+    "app_updates": {
+      ".read": true,
+      ".write": false
+    },
+    "ai_config": {
+      ".read": true,
+      ".write": false
+    },
+    "server_config": {
+      ".read": true,
+      ".write": "auth != null"
+    },
+    "nodes_directory": {
+      ".read": true,
+      ".write": "auth != null"
+    },
+    "usernames_registry": {
+      ".read": true,
+      ".write": "auth != null"
+    },
+    "users": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null"
+      }
+    },
+    "chats": {
+      "$chatId": {
+        "messages": {
+          ".indexOn": ["timestamp"]
+        }
+      }
+    },
+    "call_logs": {
+      ".indexOn": ["timestamp"]
+    },
+    "alerts": {
+      ".indexOn": ["time"]
+    }
+  }
+}

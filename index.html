@@ -5108,6 +5108,30 @@
             }
         }
 
+                async function neoHashPinWeb(pin, phone) {
+            const cleanPin = String(pin || '').trim();
+            const cleanPhone = String(phone || '').replace(/\D/g, '').slice(-10);
+            const raw = 'neogrid_pin_v1:' + cleanPhone + ':' + cleanPin;
+            try {
+                if (window.crypto && window.crypto.subtle) {
+                    const enc = new TextEncoder().encode(raw);
+                    const buf = await window.crypto.subtle.digest('SHA-256', enc);
+                    const hex = Array.from(new Uint8Array(buf)).map(function(b) { return b.toString(16).padStart(2, '0'); }).join('');
+                    return 'sha256:' + hex;
+                }
+            } catch (_) {}
+            return cleanPin;
+        }
+
+        async function neoVerifyPinWeb(enteredPin, storedVal, phone) {
+            const s = String(storedVal || '').trim();
+            if (s.startsWith('sha256:')) {
+                const h = await neoHashPinWeb(enteredPin, phone);
+                return h === s;
+            }
+            return String(enteredPin || '').trim() === s;
+        }
+
         function performDirectPhoneLogin() {
             const phoneEl = document.getElementById('directLoginPhone');
             const nameEl = document.getElementById('directLoginName');
@@ -5131,20 +5155,22 @@
 
             if (btn) { btn.disabled = true; btn.textContent = '⏳ VERIFICANDO IDENTIDAD...'; }
 
-            db.ref('users').once('value', function(allSnap) {
+            db.ref('users').once('value', async function(allSnap) {
                 try {
                     const allUsers = allSnap.val() || {};
                     const existingUser = allUsers[rawPhone] || null;
 
                     if (existingUser) {
-                        // CUENTA EXISTENTE: VALIDAR PIN ESTRICTO PARA PREVENIR ROBO O EXTORSIÓN
+                        // CUENTA EXISTENTE: VALIDAR PIN CON HASH SHA-256 (GRADO BANCARIO) O RETROCOMPATIBLE
                         const savedPin = String(existingUser.securityPin || existingUser.nexus_pin || '').trim();
-                        if (!savedPin || savedPin.length !== 6) {
+                        const hasValidPin = savedPin.startsWith('sha256:') || savedPin.length === 6;
+                        if (!hasValidPin) {
                             if (btn) { btn.disabled = false; btn.textContent = '⚡ CONECTAR Y SINCRONIZAR'; }
                             showDirectLoginErr('🛡️ Esta cuenta pertenece a un celular Android sin PIN web. Vincúlala usando la pestaña "🔢 Código de 6 Dígitos" o "📷 Escanear QR" desde tu celular.');
                             return;
                         }
-                        if (savedPin !== rawPin) {
+                        const pinMatches = await neoVerifyPinWeb(rawPin, savedPin, rawPhone);
+                        if (!pinMatches) {
                             if (btn) { btn.disabled = false; btn.textContent = '⚡ CONECTAR Y SINCRONIZAR'; }
                             showDirectLoginErr('❌ PIN INCORRECTO. Acceso denegado para proteger al titular de este número.');
                             return;
@@ -5190,10 +5216,11 @@
                         }
                         const devLabel = /iPhone|iPad/i.test(navigator.userAgent) ? 'APPLE IPHONE (WEB PWA)' : 'NAVEGADOR WEB';
 
+                        const hashedWebPin = await neoHashPinWeb(rawPin, rawPhone);
                         db.ref('users/' + rawPhone).update({
                             id: rawPhone,
                             name: rawName,
-                            securityPin: rawPin,
+                            securityPin: hashedWebPin,
                             deviceId: webDevId,
                             deviceModel: devLabel,
                             online: true,
@@ -5689,7 +5716,7 @@
 
         function saveLocalChatMessages(chatId, msgsMap) {
             try {
-                const entries = Object.values(msgsMap).filter(m => m && m.id).sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0)).slice(-400);
+                const entries = Object.values(msgsMap).filter(m => m && m.id).sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0)).slice(-5000);
                 const pruned = {};
                 entries.forEach(m => { pruned[m.id] = m; });
                 neoMsgCache[chatId] = pruned;

@@ -2214,7 +2214,8 @@ private fun performNeoLogin(
                 "deviceModel" to currentDeviceModel
             )
             if (pin.isNotBlank()) {
-                updates["securityPin"] = pin
+                val hashedPin = NeoSecurityUtils.hashPin(pin, phone)
+                updates["securityPin"] = hashedPin
             }
 
             userRef.updateChildren(updates)
