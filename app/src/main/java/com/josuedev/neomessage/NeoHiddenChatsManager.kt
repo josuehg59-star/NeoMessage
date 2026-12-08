@@ -28,7 +28,21 @@ object NeoHiddenChatsManager {
     }
 
     fun isChatHidden(context: Context, chatId: String): Boolean {
+        if (chatId.isBlank()) return false
         return getPrefs(context).getBoolean(KEY_HIDDEN_PREFIX + chatId, false)
+    }
+
+    /**
+     * Comprueba si un chat o remitente pertenece a la Bóveda de Privacidad (para camuflar notificaciones).
+     */
+    fun isPhoneOrChatHidden(context: Context, chatId: String, otherPhone: String = ""): Boolean {
+        if (chatId.isNotBlank() && isChatHidden(context, chatId)) return true
+        val cleanPhone = NeoUtils.sanitizeId(otherPhone)
+        if (cleanPhone.length >= 7) {
+            val hiddenIds = getHiddenChatIds(context)
+            if (hiddenIds.any { it.contains(cleanPhone) }) return true
+        }
+        return false
     }
 
     fun setChatHidden(context: Context, chatId: String, hidden: Boolean) {

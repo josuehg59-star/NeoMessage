@@ -1392,23 +1392,25 @@ fun ChatsListScreen(
                         Spacer(Modifier.height(8.dp))
                         Button(
                             onClick = {
+                                val targetChatId = selectedChatAction?.second ?: return@Button
                                 val db = com.google.firebase.database.FirebaseDatabase.getInstance(NetworkConfig.FIREBASE_DATABASE_URL)
-                                val lRef = db.getReference("users").child(userId).child("locked_chats").child(selectedChatAction!!.second)
-                                if (isLocked) lRef.removeValue() else lRef.setValue(true)
+                                val lRef = db.getReference("users").child(userId).child("locked_chats").child(targetChatId)
+                                val isH = NeoHiddenChatsManager.isChatHidden(context, targetChatId)
                                 selectedChatAction = null
-                                val isH = NeoHiddenChatsManager.isChatHidden(context, selectedChatAction!!.second)
                                 if (isH) {
-                                    NeoHiddenChatsManager.setChatHidden(context, selectedChatAction!!.second, false)
+                                    lRef.removeValue()
+                                    NeoHiddenChatsManager.setChatHidden(context, targetChatId, false)
                                     hiddenChatUpdateTrigger++
-                                    Toast.makeText(context, "🔓 Chat visible nuevamente.", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, "🔓 Chat visible nuevamente en la lista normal.", Toast.LENGTH_SHORT).show()
                                 } else {
+                                    lRef.setValue(true)
                                     if (!NeoHiddenChatsManager.isPinConfigured(context)) {
-                                        pendingHiddenChatId = selectedChatAction!!.second
+                                        pendingHiddenChatId = targetChatId
                                         showSetPinDialog = true
                                     } else {
-                                        NeoHiddenChatsManager.setChatHidden(context, selectedChatAction!!.second, true)
+                                        NeoHiddenChatsManager.setChatHidden(context, targetChatId, true)
                                         hiddenChatUpdateTrigger++
-                                        Toast.makeText(context, "🔒 Chat OCULTO con PIN.", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, "🕵️ Chat OCULTO en Bóveda Privada. Escribe tu PIN en el buscador para verlo.", Toast.LENGTH_LONG).show()
                                     }
                                 }
                             },

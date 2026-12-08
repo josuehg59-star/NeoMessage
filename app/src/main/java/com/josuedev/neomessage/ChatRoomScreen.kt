@@ -402,7 +402,21 @@ fun ChatRoomScreen(
     var isNeoAiProcessing by remember { mutableStateOf(false) }
     var editTextValue by remember { mutableStateOf("") }
     var showDisappearingDialog by remember { mutableStateOf(false) }
-    var isLocked by remember { mutableStateOf(false) }
+    var isLocked by remember(chatId) { mutableStateOf(NeoHiddenChatsManager.isChatHidden(context, chatId)) }
+    var showPrivacyPinSetupDialog by remember { mutableStateOf(false) }
+
+    // PROTECCIÓN ANTI-CAPTURAS Y ANTI-APPS RECIENTES (FLAG_SECURE) EN CHATS PRIVADOS OCULTOS
+    DisposableEffect(isLocked) {
+        val activity = context as? android.app.Activity
+        if (isLocked) {
+            try { activity?.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) } catch (_: Exception) {}
+        } else {
+            try { activity?.window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) } catch (_: Exception) {}
+        }
+        onDispose {
+            try { activity?.window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) } catch (_: Exception) {}
+        }
+    }
     var alertMsg by remember { mutableStateOf<String?>(null) }
     var showAttachmentMenu by remember { mutableStateOf(false) }
     var isUploading by remember { mutableStateOf(false) }
@@ -1007,10 +1021,21 @@ fun ChatRoomScreen(
                                 showMoreMenu = false
                                 showCommerceSheet = true
                             })
-                            DropdownMenuItem(text = { Text(if (isLocked) "🔓 Desbloquear chat" else "🔒 Bloquear chat", color = Color.White) }, onClick = { 
+                            DropdownMenuItem(text = { Text(if (isLocked) "🔓 Sacar de Privacidad (Visible)" else "🕵️ Chat Privado (Ocultar con PIN)", color = if (isLocked) Color(0xFF00FF7F) else Color(0xFFFFD700)) }, onClick = { 
                                 showMoreMenu = false
-                                isLocked = !isLocked
-                                alertMsg = if (isLocked) "🔒 Chat BLOQUEADO." else "🔓 Desbloqueado."
+                                if (isLocked) {
+                                    isLocked = false
+                                    NeoHiddenChatsManager.setChatHidden(context, chatId, false)
+                                    Toast.makeText(context, "🔓 Chat visible nuevamente en la lista normal.", Toast.LENGTH_SHORT).show()
+                                } else {
+                                    if (!NeoHiddenChatsManager.isPinConfigured(context)) {
+                                        showPrivacyPinSetupDialog = true
+                                    } else {
+                                        isLocked = true
+                                        NeoHiddenChatsManager.setChatHidden(context, chatId, true)
+                                        alertMsg = "🕵️ CHAT PRIVADO ACTIVADO:\n• Oculto de la lista normal\n• Notificaciones discretas (sin mostrar texto ni nombre)\n• Bloqueo de capturas de pantalla activo\n\nPara verlo después, escribe tu PIN secreto en el buscador de chats."
+                                    }
+                                }
                             })
                             DropdownMenuItem(text = { Text("🧠 Resumen NeoAI", color = Color(0xFF00BFFF)) }, onClick = { 
                                 showMoreMenu = false
@@ -2375,6 +2400,62 @@ fun ChatRoomScreen(
     }
 
     
+    // ========== DIÁLOGO CREAR PIN DE PRIVACIDAD PARA OCULTAR CHAT 🕵️ ==========
+    if (showPrivacyPinSetupDialog) {
+        var secretPin by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showPrivacyPinSetupDialog = false },
+            containerColor = Color(0xFF0F172A),
+            title = {
+                Text("🕵️ Activar Chat de Privacidad", color = Color(0xFF00FF7F), fontWeight = FontWeight.Bold)
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "Crea un código secreto (4 a 6 dígitos) para ocultar tus chats privados.\n\n• Nadie verá este chat en tu lista ni en notificaciones.\n• Bloquea capturas de pantalla.\n• Para entrar después, escribe tu código secreto en el buscador de chats.",
+                        color = Color.LightGray,
+                        fontSize = 12.sp
+                    )
+                    OutlinedTextField(
+                        value = secretPin,
+                        onValueChange = { if (it.length <= 6 && it.all { c -> c.isDigit() }) secretPin = it },
+                        label = { Text("Código Secreto (4-6 dígitos)") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = Color.White,
+                            unfocusedTextColor = Color.White,
+                            focusedBorderColor = Color(0xFF00FF7F)
+                        )
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (secretPin.length < 4) {
+                            Toast.makeText(context, "Ingresa al menos 4 dígitos para tu código secreto.", Toast.LENGTH_SHORT).show()
+                        } else {
+                            NeoHiddenChatsManager.setPin(context, secretPin)
+                            NeoHiddenChatsManager.setChatHidden(context, chatId, true)
+                            isLocked = true
+                            showPrivacyPinSetupDialog = false
+                            alertMsg = "🕵️ ¡Chat oculto con éxito!\nPara verlo después, escribe '$secretPin' en el buscador de chats."
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00FF7F))
+                ) {
+                    Text("Ocultar Chat", color = Color.Black, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPrivacyPinSetupDialog = false }) {
+                    Text("Cancelar", color = Color.Gray)
+                }
+            }
+        )
+    }
+
     // ========== DIÁLOGO PEDIDO DE IMPRESIÓN DIRECTA 🖨️ ==========
     if (showPrintOrderDialog) {
         var printColor by remember { mutableStateOf("Blanco y Negro") }

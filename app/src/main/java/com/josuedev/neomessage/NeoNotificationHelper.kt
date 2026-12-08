@@ -39,11 +39,16 @@ object NeoNotificationHelper {
         val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val notifId = messageId.hashCode()
 
+        // MODO PRIVACIDAD INVISIBLE: Si el chat está oculto con PIN, camuflar 100% la notificación
+        val isPrivateHiddenChat = NeoHiddenChatsManager.isPhoneOrChatHidden(context, chatId, otherPhone)
+        val displayTitle = if (isPrivateHiddenChat) "NeoMessage" else title
+        val displayMessage = if (isPrivateHiddenChat) "Tienes una nueva notificación" else message
+
         // 1. Intent para abrir el chat al tocar la notificación
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            if (videoUrl.isNotEmpty()) putExtra("VIDEO_URL", videoUrl)
-            if (chatId.isNotEmpty()) putExtra("CHAT_ID", chatId)
+            if (videoUrl.isNotEmpty() && !isPrivateHiddenChat) putExtra("VIDEO_URL", videoUrl)
+            if (chatId.isNotEmpty() && !isPrivateHiddenChat) putExtra("CHAT_ID", chatId)
         }
 
         val pendingIntent = PendingIntent.getActivity(
@@ -99,22 +104,25 @@ object NeoNotificationHelper {
             .addAction(replyAction)
             .setHintHideIcon(false)
 
-        // 5. Construcción de Notificación con Compatibilidad de Reloj
+        // 5. Construcción de Notificación con Compatibilidad de Reloj (y modo discreto en chats privados)
         val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(android.R.drawable.stat_notify_chat)
-            .setContentTitle(title)
-            .setContentText(message)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+            .setContentTitle(displayTitle)
+            .setContentText(displayMessage)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(displayMessage))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setOngoing(false)
             .setAutoCancel(true)
             .setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION))
             .setVibrate(longArrayOf(0, 150, 80, 150))
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setVisibility(if (isPrivateHiddenChat) NotificationCompat.VISIBILITY_SECRET else NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(pendingIntent)
-            .addAction(replyAction)
-            .extend(wearableExtender)
+
+        if (!isPrivateHiddenChat) {
+            builder.addAction(replyAction)
+            builder.extend(wearableExtender)
+        }
 
         notificationManager.notify(notifId, builder.build())
     }

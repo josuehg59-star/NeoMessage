@@ -9578,5 +9578,236 @@ function forwardMessageToChat(t, textPayload) {
 
     </script>
 
+
+    <!-- ==================== NEO AI ULTRA FLOATING LAUNCHER + MODAL (PC / WEB / IPHONE) ==================== -->
+    <button id="neoAiUltraFab" onclick="openNeoAiUltraModal()" title="Abrir NeoAI Ultra (Cotizaciones, Proyectos, Diseños HD)" style="position: fixed; bottom: calc(82px + env(safe-area-inset-bottom, 0px)); right: 18px; z-index: 9500; background: linear-gradient(135deg, #8B5CF6, #00BFFF, #00FF7F); color: #000; border: none; border-radius: 999px; padding: 11px 16px; font-weight: 900; font-size: 13px; cursor: pointer; box-shadow: 0 6px 24px rgba(0,191,255,0.45); display: flex; align-items: center; gap: 6px;">
+        ✦ NeoAI Ultra
+    </button>
+
+    <div id="neoAiUltraModal" class="modal-overlay" style="display: none; z-index: 99998;">
+        <div class="qr-card" style="flex-direction: column; max-width: 720px; width: 96%; max-height: 90dvh; padding: 16px; border-radius: 18px; box-sizing: border-box; gap: 10px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; width: 100%; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <div style="width: 36px; height: 36px; border-radius: 50%; background: linear-gradient(135deg, #8B5CF6, #00BFFF, #00FF7F); display: flex; align-items: center; justify-content: center; color: #000; font-weight: 900; font-size: 18px;">✦</div>
+                    <div>
+                        <div style="color: #FFF; font-weight: 900; font-size: 16px;">NeoAI Ultra Smart Router</div>
+                        <div style="color: #00FF7F; font-size: 11px;">🚀 Cotizaciones • Proyectos • Diseños HD • Excel • Redacción ($0 Ilimitado)</div>
+                    </div>
+                </div>
+                <div style="display: flex; gap: 6px;">
+                    <button onclick="clearNeoAiUltraChat()" style="background: rgba(255,255,255,0.08); color: #CBD5E1; border: none; border-radius: 8px; padding: 6px 10px; cursor: pointer; font-size: 12px;">🧹 Limpiar</button>
+                    <button onclick="closeNeoAiUltraModal()" style="background: rgba(239,68,68,0.2); color: #FCA5A5; border: none; border-radius: 8px; padding: 6px 10px; cursor: pointer; font-weight: bold;">✕</button>
+                </div>
+            </div>
+
+            <div id="neoAiModesRow" style="display: flex; gap: 6px; overflow-x: auto; width: 100%; padding-bottom: 4px; -webkit-overflow-scrolling: touch;">
+                <button data-mode="general" onclick="setNeoAiUltraMode('general', this)" style="flex: 0 0 auto; background: #00FF7F; color: #000; border: none; border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 800; cursor: pointer;">🧠 Todo Terreno</button>
+                <button data-mode="quotes" onclick="setNeoAiUltraMode('quotes', this)" style="flex: 0 0 auto; background: #1E293B; color: #FFF; border: 1px solid rgba(139,92,246,0.4); border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 700; cursor: pointer;">💼 Cotizaciones</button>
+                <button data-mode="projects" onclick="setNeoAiUltraMode('projects', this)" style="flex: 0 0 auto; background: #1E293B; color: #FFF; border: 1px solid rgba(139,92,246,0.4); border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 700; cursor: pointer;">📐 Proyectos</button>
+                <button data-mode="design" onclick="setNeoAiUltraMode('design', this)" style="flex: 0 0 auto; background: #1E293B; color: #FFF; border: 1px solid rgba(139,92,246,0.4); border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 700; cursor: pointer;">🎨 Diseños HD</button>
+                <button data-mode="writing" onclick="setNeoAiUltraMode('writing', this)" style="flex: 0 0 auto; background: #1E293B; color: #FFF; border: 1px solid rgba(139,92,246,0.4); border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 700; cursor: pointer;">✍️ Contratos / Ventas</button>
+                <button data-mode="math" onclick="setNeoAiUltraMode('math', this)" style="flex: 0 0 auto; background: #1E293B; color: #FFF; border: 1px solid rgba(139,92,246,0.4); border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 700; cursor: pointer;">📊 Excel / Mate</button>
+            </div>
+
+            <div id="neoAiUltraMessages" style="width: 100%; flex: 1; min-height: 260px; max-height: 50dvh; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 8px; background: #070C14; border-radius: 12px; border: 1px solid rgba(255,255,255,0.08); -webkit-overflow-scrolling: touch;">
+                <div style="align-self: flex-start; background: #0F172A; border: 1px solid rgba(139,92,246,0.45); color: #E2E8F0; padding: 12px; border-radius: 14px; font-size: 13px; line-height: 1.5; max-width: 92%;">
+                    <div style="color: #00BFFF; font-weight: 800; font-size: 11px; margin-bottom: 4px;">✦ NeoAI Ultra</div>
+                    ¡Hola! Pídeme <b>cotizaciones con IVA</b>, <b>proyectos completos</b>, <b>diseños/logos/volantes HD</b>, <b>contratos</b>, <b>fórmulas de Excel</b> o cualquier investigación. Todo con memoria de conversación y listo para enviar a tus chats.
+                </div>
+            </div>
+
+            <div style="display: flex; gap: 8px; width: 100%; align-items: center;">
+                <input type="text" id="neoAiUltraInput" placeholder="Ej: Hazme una cotización de 100 volantes a $3 c/u con IVA..." onkeydown="if(event.key==='Enter') sendNeoAiUltraPrompt()" style="flex: 1; background: #0F172A; border: 1.5px solid #334155; border-radius: 12px; padding: 12px; color: #FFF; font-size: 16px; box-sizing: border-box;">
+                <button id="neoAiUltraSendBtn" onclick="sendNeoAiUltraPrompt()" style="background: #00FF7F; color: #000; border: none; border-radius: 12px; padding: 12px 18px; font-weight: 900; font-size: 14px; cursor: pointer;">Enviar</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            window.neoAiUltraMode = 'general';
+            window.neoAiUltraHistory = [];
+            window.neoAiRouterCfg = {
+                primaryTextUrl: 'https://text.pollinations.ai/openai',
+                primaryTextModel: 'openai-fast',
+                fallbackTextModel: 'openai',
+                imageUrlTemplate: 'https://image.pollinations.ai/prompt/{prompt}?model=sana'
+            };
+
+            const modePrompts = {
+                general: 'Eres NeoAI Ultra de NeoMessage. Tienes conocimiento universal: negocios, cotizaciones, proyectos, diseño, Excel, matemáticas, redacción y tareas. Responde claro y estructurado en español.',
+                quotes: 'Eres NeoAI Experto en Cotizaciones. Elabora cotizaciones formales en español con conceptos, cantidades, precios unitarios, Subtotal, IVA 16%, Total exacto y condiciones listas para enviar al cliente.',
+                projects: 'Eres NeoAI Director de Proyectos. Estructura proyectos completos en español con título, objetivos, desarrollo detallado, presupuesto, cronograma y conclusiones.',
+                design: 'Diseñador gráfico HD.',
+                writing: 'Eres NeoAI Redactor Profesional. Redacta contratos sencillos, cartas formales, oficios y anuncios persuasivos de venta impecables en español.',
+                math: 'Eres NeoAI Experto en Excel, Finanzas y Matemáticas. Da fórmulas exactas de Excel y cálculos paso a paso en español.'
+            };
+
+            // Sincronizar Router Remoto desde Firebase (/ai_config) si existe
+            setTimeout(function() {
+                try {
+                    if (typeof db !== 'undefined' && db) {
+                        db.ref('ai_config').on('value', function(snap) {
+                            const cfg = snap.val();
+                            if (cfg) {
+                                if (cfg.primaryTextUrl) window.neoAiRouterCfg.primaryTextUrl = cfg.primaryTextUrl;
+                                if (cfg.primaryTextModel) window.neoAiRouterCfg.primaryTextModel = cfg.primaryTextModel;
+                                if (cfg.fallbackTextModel) window.neoAiRouterCfg.fallbackTextModel = cfg.fallbackTextModel;
+                                if (cfg.imageUrlTemplate) window.neoAiRouterCfg.imageUrlTemplate = cfg.imageUrlTemplate;
+                            }
+                        });
+                    }
+                } catch (_) {}
+            }, 1500);
+
+            window.openNeoAiUltraModal = function() {
+                const m = document.getElementById('neoAiUltraModal');
+                if (m) m.style.display = 'flex';
+                const inp = document.getElementById('neoAiUltraInput');
+                if (inp) setTimeout(function() { inp.focus(); }, 100);
+            };
+
+            window.closeNeoAiUltraModal = function() {
+                const m = document.getElementById('neoAiUltraModal');
+                if (m) m.style.display = 'none';
+            };
+
+            window.setNeoAiUltraMode = function(mode, btnEl) {
+                window.neoAiUltraMode = mode;
+                const row = document.getElementById('neoAiModesRow');
+                if (row) {
+                    row.querySelectorAll('button').forEach(function(b) {
+                        b.style.background = '#1E293B';
+                        b.style.color = '#FFF';
+                    });
+                }
+                if (btnEl) {
+                    btnEl.style.background = '#00FF7F';
+                    btnEl.style.color = '#000';
+                }
+            };
+
+            window.clearNeoAiUltraChat = function() {
+                window.neoAiUltraHistory = [];
+                const box = document.getElementById('neoAiUltraMessages');
+                if (box) {
+                    box.innerHTML = '<div style="align-self:flex-start;background:#0F172A;border:1px solid rgba(139,92,246,0.45);color:#E2E8F0;padding:12px;border-radius:14px;font-size:13px;">🧹 Conversación limpia. ¿Qué proyecto, cotización o diseño creamos ahora?</div>';
+                }
+            };
+
+            function appendNeoAiBubble(text, isUser, imageUrl) {
+                const box = document.getElementById('neoAiUltraMessages');
+                if (!box) return;
+                const wrap = document.createElement('div');
+                wrap.style.cssText = isUser
+                    ? 'align-self:flex-end;background:#1E293B;color:#FFF;padding:10px 14px;border-radius:14px;font-size:13px;max-width:85%;white-space:pre-wrap;'
+                    : 'align-self:flex-start;background:#0F172A;border:1px solid rgba(139,92,246,0.45);color:#E2E8F0;padding:12px;border-radius:14px;font-size:13px;line-height:1.5;max-width:92%;white-space:pre-wrap;';
+
+                if (!isUser) {
+                    const hdr = document.createElement('div');
+                    hdr.style.cssText = 'color:#00BFFF;font-weight:800;font-size:11px;margin-bottom:4px;';
+                    hdr.textContent = imageUrl ? '🎨 NeoAI Diseñador HD' : '✦ NeoAI Ultra';
+                    wrap.appendChild(hdr);
+                }
+
+                if (imageUrl) {
+                    const img = document.createElement('img');
+                    img.src = imageUrl;
+                    img.alt = 'Diseño NeoAI';
+                    img.style.cssText = 'width:100%;max-width:340px;border-radius:10px;margin:6px 0;display:block;';
+                    wrap.appendChild(img);
+                }
+
+                const body = document.createElement('div');
+                body.textContent = text;
+                wrap.appendChild(body);
+
+                if (!isUser) {
+                    const actions = document.createElement('div');
+                    actions.style.cssText = 'display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;';
+
+                    const btnCopy = document.createElement('button');
+                    btnCopy.textContent = '📋 Copiar';
+                    btnCopy.style.cssText = 'background:rgba(0,255,127,0.15);color:#00FF7F;border:1px solid rgba(0,255,127,0.4);border-radius:8px;padding:5px 10px;font-size:11px;font-weight:700;cursor:pointer;';
+                    btnCopy.onclick = function() {
+                        navigator.clipboard.writeText(imageUrl ? (imageUrl + '\n' + text) : text).then(function() {
+                            if (typeof showToast === 'function') showToast('📋 Copiado al portapapeles');
+                        });
+                    };
+                    actions.appendChild(btnCopy);
+
+                    const btnSendChat = document.createElement('button');
+                    btnSendChat.textContent = '📤 Enviar al chat abierto';
+                    btnSendChat.style.cssText = 'background:rgba(0,191,255,0.15);color:#00BFFF;border:1px solid rgba(0,191,255,0.4);border-radius:8px;padding:5px 10px;font-size:11px;font-weight:700;cursor:pointer;';
+                    btnSendChat.onclick = function() {
+                        const msgInput = document.getElementById('msgInput');
+                        if (msgInput) {
+                            msgInput.value = imageUrl ? ('[Media] ' + imageUrl + '\n' + text) : text;
+                            closeNeoAiUltraModal();
+                            if (typeof sendMessage === 'function') sendMessage();
+                        } else {
+                            alert('Abre un chat primero para enviarlo.');
+                        }
+                    };
+                    actions.appendChild(btnSendChat);
+                    wrap.appendChild(actions);
+                }
+
+                box.appendChild(wrap);
+                box.scrollTop = box.scrollHeight;
+            }
+
+            window.sendNeoAiUltraPrompt = async function() {
+                const inp = document.getElementById('neoAiUltraInput');
+                const btn = document.getElementById('neoAiUltraSendBtn');
+                if (!inp) return;
+                const prompt = inp.value.trim();
+                if (!prompt) return;
+
+                appendNeoAiBubble(prompt, true, null);
+                inp.value = '';
+                if (btn) { btn.disabled = true; btn.textContent = '⏳...'; }
+
+                try {
+                    const lower = prompt.toLowerCase();
+                    const isDesign = window.neoAiUltraMode === 'design' || lower.startsWith('/imagine') || lower.startsWith('/diseña') || lower.startsWith('crea un logo') || lower.startsWith('diseña un volante');
+                    if (isDesign) {
+                        const clean = prompt.replace(/^(\/imagine|\/diseña|\/disena)\s*/i, '').trim();
+                        let eng = clean;
+                        try {
+                            const tRes = await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=en&dt=t&q=' + encodeURIComponent(clean));
+                            const tJson = await tRes.json();
+                            if (tJson && tJson[0]) eng = tJson[0].map(function(x) { return x[0]; }).join('');
+                        } catch (_) {}
+                        const fullPrompt = eng + ', professional modern graphic design, high quality, vibrant';
+                        const imgUrl = window.neoAiRouterCfg.imageUrlTemplate.replace('{prompt}', encodeURIComponent(fullPrompt));
+                        appendNeoAiBubble('🎨 Diseño creado por NeoAI: "' + clean + '"', false, imgUrl);
+                        return;
+                    }
+
+                    const sys = modePrompts[window.neoAiUltraMode] || modePrompts.general;
+                    const msgs = [{ role: 'system', content: sys }]
+                        .concat(window.neoAiUltraHistory.slice(-8))
+                        .concat([{ role: 'user', content: prompt }]);
+
+                    const resp = await fetch(window.neoAiRouterCfg.primaryTextUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ model: window.neoAiRouterCfg.primaryTextModel, messages: msgs, temperature: 0.7 })
+                    });
+                    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+                    const data = await resp.json();
+                    const answer = (data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || 'Sin respuesta.';
+                    window.neoAiUltraHistory.push({ role: 'user', content: prompt });
+                    window.neoAiUltraHistory.push({ role: 'assistant', content: answer });
+                    appendNeoAiBubble(answer, false, null);
+                } catch (err) {
+                    appendNeoAiBubble('⚠️ La red de IA está ocupada un momento. Intenta de nuevo en unos segundos.', false, null);
+                } finally {
+                    if (btn) { btn.disabled = false; btn.textContent = 'Enviar'; }
+                }
+            };
+        })();
+    </script>
 </body>
 </html>
