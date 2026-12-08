@@ -92,7 +92,11 @@ data class NeoState(
 
     val isAppUnlocked: Boolean = true,
 
-    val isCallVideo: Boolean = false
+    val isCallVideo: Boolean = false,
+
+    val isCallOutgoing: Boolean = true,
+
+    val activeCallOtherId: String = ""
 
 )
 
@@ -118,6 +122,26 @@ class MainActivity : FragmentActivity() {
 
 
 
+    private fun handleIncomingCallIntent(intent: android.content.Intent?) {
+        if (intent == null) return
+        val callAction = intent.getStringExtra(CallActionReceiver.EXTRA_CALL_ACTION) ?: return
+        val callerName = intent.getStringExtra(CallActionReceiver.EXTRA_CALLER_NAME) ?: "Llamada entrante"
+        val callerId = intent.getStringExtra(CallActionReceiver.EXTRA_CALLER_ID) ?: ""
+        val channelId = intent.getStringExtra(CallActionReceiver.EXTRA_CHANNEL_ID) ?: ""
+        val isVideo = intent.getBooleanExtra(CallActionReceiver.EXTRA_IS_VIDEO, false)
+        val callObj = IncomingCall(callerName, callerId, channelId, isVideo)
+
+        if (callAction == "ANSWER") {
+            NeoCallStateHolder.incomingCall.value = null
+            NeoCallStateHolder.pendingAutoAnswer.value = callObj
+            NeoCallToneManager.stopIncomingRingtone(this)
+            NeoNotificationHelper.cancelCallNotification(this)
+        } else if (callAction == "SHOW") {
+            NeoCallStateHolder.incomingCall.value = callObj
+        }
+        intent.removeExtra(CallActionReceiver.EXTRA_CALL_ACTION)
+    }
+
     override fun onNewIntent(intent: android.content.Intent) {
 
         super.onNewIntent(intent)
@@ -128,6 +152,7 @@ class MainActivity : FragmentActivity() {
 
         }
         NeoShareManager.handleIncomingIntent(intent)
+        handleIncomingCallIntent(intent)
 
     }
 
@@ -151,6 +176,7 @@ class MainActivity : FragmentActivity() {
 
         }
         NeoShareManager.handleIncomingIntent(intent)
+        handleIncomingCallIntent(intent)
 
         
 
@@ -994,7 +1020,11 @@ fun NeoMessageApp(savedPhone: String, savedName: String, needsBio: Boolean, vide
 
                 val isVideo = snapshot.child("isVideo").getValue(Boolean::class.java) ?: false
 
-                if (incoming != null) {
+                val ts = snapshot.child("timestamp").getValue(Long::class.java) ?: 0L
+
+                val isFresh = ts == 0L || (System.currentTimeMillis() - ts) < 90_000L
+
+                if (incoming != null && isFresh) {
 
                     val cleanCaller = NeoUtils.sanitizeId(cId)
 
@@ -1014,51 +1044,33 @@ fun NeoMessageApp(savedPhone: String, savedName: String, needsBio: Boolean, vide
 
                     if (state.currentScreen != Screen.Calling) {
 
-                        NeoNotificationHelper.showCallNotification(context, incoming)
+                        val callObj = IncomingCall(incoming, cId, chId, isVideo)
 
-                        if (currentRingtone == null) {
+                        NeoNotificationHelper.showCallNotification(context, incoming, cId, chId, isVideo)
 
-                            try {
+                        NeoCallToneManager.startIncomingRingtone(context)
 
-                                val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+                        // Registrar llamada entrante en estado global + local para contestar o rechazar siempre
 
-                                audioManager.mode = android.media.AudioManager.MODE_RINGTONE
+                        NeoCallStateHolder.incomingCall.value = callObj
 
-                                val uri = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_RINGTONE)
-
-                                currentRingtone = android.media.RingtoneManager.getRingtone(context, uri)
-
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-
-                                    currentRingtone?.isLooping = true
-
-                                }
-
-                                currentRingtone?.play()
-
-                            } catch (_: Exception) {}
-
-                        }
-
-                        // Registrar llamada entrante para contestar o rechazar
-
-                        incomingCallInfo = IncomingCall(incoming, cId, chId, isVideo)
+                        incomingCallInfo = callObj
 
                     }
 
                 } else {
 
+                    NeoCallStateHolder.incomingCall.value = null
+
                     incomingCallInfo = null
 
                     NeoNotificationHelper.cancelCallNotification(context)
 
+                    NeoCallToneManager.stopIncomingRingtone(context)
+
                     currentRingtone?.stop()
 
                     currentRingtone = null
-
-                    val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
-
-                    audioManager.mode = android.media.AudioManager.MODE_NORMAL
 
                 }
 
@@ -1354,9 +1366,11 @@ fun NeoMessageApp(savedPhone: String, savedName: String, needsBio: Boolean, vide
 
                             val callChannel = if (cleanMe.isNotEmpty() && cleanOther.isNotEmpty()) NeoUtils.getChatId(cleanMe, cleanOther) else "call_${otherId}"
 
-                            state = state.copy(activeChatName = state.activeChatName, activeCallId = callChannel, currentScreen = Screen.Calling, isCallVideo = isVideo)
-
                             val db = com.google.firebase.database.FirebaseDatabase.getInstance(NetworkConfig.FIREBASE_DATABASE_URL)
+
+                            try { db.getReference("calls_live").child(callChannel).removeValue() } catch (_: Exception) {}
+
+                            state = state.copy(activeChatName = state.activeChatName, activeCallId = callChannel, currentScreen = Screen.Calling, isCallVideo = isVideo, isCallOutgoing = true, activeCallOtherId = cleanOther.ifEmpty { otherId })
 
                             val callData = mapOf(
 
@@ -1516,11 +1530,21 @@ fun NeoMessageApp(savedPhone: String, savedName: String, needsBio: Boolean, vide
 
                         onNavigateToCall = { name, callId -> 
 
-                           state = state.copy(activeChatName = name, activeCallId = callId, currentScreen = Screen.Calling) 
-
-                           val callRef = com.google.firebase.database.FirebaseDatabase.getInstance(NetworkConfig.FIREBASE_DATABASE_URL).getReference("calls").child(callId)
-
-                           callRef.setValue(mapOf("callerName" to state.myName, "callerId" to state.userId, "timestamp" to com.google.firebase.database.ServerValue.TIMESTAMP))
+                           val cleanMe = NeoUtils.sanitizeId(state.userId)
+                           val cleanOther = NeoUtils.sanitizeId(callId)
+                           val callChannel = if (cleanMe.isNotEmpty() && cleanOther.isNotEmpty()) NeoUtils.getChatId(cleanMe, cleanOther) else "call_$callId"
+                           val db = com.google.firebase.database.FirebaseDatabase.getInstance(NetworkConfig.FIREBASE_DATABASE_URL)
+                           try { db.getReference("calls_live").child(callChannel).removeValue() } catch (_: Exception) {}
+                           state = state.copy(activeChatName = name, activeCallId = callChannel, currentScreen = Screen.Calling, isCallVideo = false, isCallOutgoing = true, activeCallOtherId = cleanOther.ifEmpty { callId }) 
+                           val callPayload = mapOf(
+                               "callerName" to state.myName,
+                               "callerId" to state.userId,
+                               "channelId" to callChannel,
+                               "isVideo" to false,
+                               "timestamp" to com.google.firebase.database.ServerValue.TIMESTAMP
+                           )
+                           if (cleanOther.isNotEmpty()) db.getReference("calls").child(cleanOther).setValue(callPayload)
+                           if (callId.isNotEmpty() && callId != cleanOther) db.getReference("calls").child(callId).setValue(callPayload)
 
                         }
 
@@ -1554,11 +1578,32 @@ fun NeoMessageApp(savedPhone: String, savedName: String, needsBio: Boolean, vide
 
                         bgColor = bgColor, surfaceColor = surfaceColor, textColor = textColor, textSubColor = textSubColor, accentGradient = accentGradient, 
 
-                        onCallClick = { name -> 
+                        onCallClick = { raw -> 
 
-                           if (name.contains("Neo") || state.userId.contains("owner")) state = state.copy(currentScreen = Screen.Contacts)
-
-                           else state = state.copy(activeChatName = name, currentScreen = Screen.Calling)
+                           if (raw == "Nuevo Contacto" || raw.contains("Neo")) {
+                               state = state.copy(currentScreen = Screen.Contacts)
+                           } else {
+                               val parts = raw.split("|", limit = 2)
+                               val cName = parts[0]
+                               val cPhone = NeoUtils.sanitizeId(if (parts.size > 1) parts[1] else cName)
+                               val cleanMe = NeoUtils.sanitizeId(state.userId)
+                               if (cPhone.length >= 7 && cleanMe.isNotEmpty()) {
+                                   val callChannel = NeoUtils.getChatId(cleanMe, cPhone)
+                                   val db = com.google.firebase.database.FirebaseDatabase.getInstance(NetworkConfig.FIREBASE_DATABASE_URL)
+                                   try { db.getReference("calls_live").child(callChannel).removeValue() } catch (_: Exception) {}
+                                   val callPayload = mapOf(
+                                       "callerName" to state.myName,
+                                       "callerId" to state.userId,
+                                       "channelId" to callChannel,
+                                       "isVideo" to false,
+                                       "timestamp" to com.google.firebase.database.ServerValue.TIMESTAMP
+                                   )
+                                   db.getReference("calls").child(cPhone).setValue(callPayload)
+                                   state = state.copy(activeChatName = cName, activeCallId = callChannel, currentScreen = Screen.Calling, isCallVideo = false, isCallOutgoing = true, activeCallOtherId = cPhone)
+                               } else {
+                                   state = state.copy(currentScreen = Screen.Contacts)
+                               }
+                           }
 
                         }
 
@@ -1584,9 +1629,11 @@ fun NeoMessageApp(savedPhone: String, savedName: String, needsBio: Boolean, vide
 
                         myId = state.userId,
 
-                        otherId = if (state.activeChatId.isNotEmpty()) state.activeChatId else state.activeChatName,
+                        otherId = if (state.activeCallOtherId.isNotEmpty()) state.activeCallOtherId else if (state.activeChatId.isNotEmpty()) state.activeChatId else state.activeChatName,
 
                         initialIsVideo = state.isCallVideo,
+
+                        isOutgoing = state.isCallOutgoing,
 
                         onHangUp = { 
 
@@ -1594,15 +1641,31 @@ fun NeoMessageApp(savedPhone: String, savedName: String, needsBio: Boolean, vide
 
                             val cleanMe = NeoUtils.sanitizeId(state.userId)
 
+                            val cleanOtherCall = NeoUtils.sanitizeId(state.activeCallOtherId)
+
                             db.getReference("calls").child(state.userId).removeValue()
 
                             if (cleanMe.isNotEmpty()) db.getReference("calls").child(cleanMe).removeValue()
 
-                            if (state.activeCallId.isNotEmpty()) db.getReference("calls").child(state.activeCallId).removeValue()
+                            if (cleanOtherCall.isNotEmpty()) db.getReference("calls").child(cleanOtherCall).removeValue()
+
+                            if (state.activeCallOtherId.isNotEmpty()) db.getReference("calls").child(state.activeCallOtherId).removeValue()
+
+                            if (state.activeCallId.isNotEmpty()) {
+
+                                db.getReference("calls").child(state.activeCallId).removeValue()
+
+                                db.getReference("calls_live").child(state.activeCallId).child("ended").setValue(true)
+
+                            }
+
+                            NeoCallToneManager.stopAllTones(context)
+
+                            NeoNotificationHelper.cancelCallNotification(context)
 
                             currentRingtone?.stop(); currentRingtone = null
 
-                            state = state.copy(currentScreen = Screen.ChatsList, activeCallId = "") 
+                            state = state.copy(currentScreen = Screen.ChatsList, activeCallId = "", activeCallOtherId = "", isCallOutgoing = true) 
 
                         }
 
@@ -1647,164 +1710,191 @@ fun NeoMessageApp(savedPhone: String, savedName: String, needsBio: Boolean, vide
             )
         }
 
-        // --- DIÁLOGO PROFESIONAL PARA CONTESTAR / RECHAZAR LLAMADA (VOZ VS VIDEO) ---
-
-        if (incomingCallInfo != null && state.currentScreen != Screen.Calling) {
-
-            val call = incomingCallInfo!!
-
-            AlertDialog(
-
-                onDismissRequest = {},
-
-                containerColor = Color(0xFF0F172A),
-
-                shape = RoundedCornerShape(24.dp),
-
-                icon = {
-
-                    Box(
-
-                        modifier = Modifier.size(64.dp).clip(CircleShape).background((if (call.isVideo) Color(0xFF00BFFF) else Color(0xFF00FF7F)).copy(alpha = 0.2f)),
-
-                        contentAlignment = Alignment.Center
-
-                    ) {
-
-                        Icon(
-
-                            if (call.isVideo) Icons.Filled.Videocam else Icons.Filled.Call,
-
-                            null,
-
-                            tint = if (call.isVideo) Color(0xFF00BFFF) else Color(0xFF00FF7F),
-
-                            modifier = Modifier.size(36.dp)
-
-                        )
-
-                    }
-
-                },
-
-                title = {
-
-                    Text(
-
-                        if (call.isVideo) "📹 VIDEOLLAMADA ENTRANTE" else "📞 LLAMADA DE VOZ ENTRANTE",
-
-                        color = Color.White,
-
-                        fontWeight = FontWeight.Bold,
-
-                        fontSize = 18.sp
-
-                    )
-
-                },
-
-                text = {
-
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-
-                        Text(call.callerName, color = if (call.isVideo) Color(0xFF00BFFF) else Color(0xFF00FF7F), fontWeight = FontWeight.Black, fontSize = 22.sp)
-
-                        Spacer(Modifier.height(4.dp))
-
-                        Text(
-
-                            if (call.isVideo) "Te está llamando por videollamada..." else "Te está llamando por llamada de voz...",
-
-                            color = Color.LightGray,
-
-                            fontSize = 13.sp
-
-                        )
-
-                    }
-
-                },
-
-                confirmButton = {
-
-                    Button(
-
-                        onClick = {
-
-                            currentRingtone?.stop()
-
-                            currentRingtone = null
-
-                            val ch = if (call.channelId.isNotEmpty()) call.channelId else state.activeCallId
-
-                            state = state.copy(activeChatName = call.callerName, activeCallId = ch, currentScreen = Screen.Calling, isCallVideo = call.isVideo)
-
-                            incomingCallInfo = null
-
-                        },
-
-                        colors = ButtonDefaults.buttonColors(containerColor = if (call.isVideo) Color(0xFF00BFFF) else Color(0xFF00FF7F)),
-
-                        shape = RoundedCornerShape(12.dp)
-
-                    ) {
-
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-
-                            Icon(if (call.isVideo) Icons.Filled.Videocam else Icons.Filled.Call, null, tint = Color.Black, modifier = Modifier.size(18.dp))
-
-                            Spacer(Modifier.width(6.dp))
-
-                            Text("CONTESTAR", color = Color.Black, fontWeight = FontWeight.Bold)
-
-                        }
-
-                    }
-
-                },
-
-                dismissButton = {
-
-                    Button(
-
-                        onClick = {
-
-                            currentRingtone?.stop()
-
-                            currentRingtone = null
-
-                            incomingCallInfo = null
-
-                            val cleanNode = NeoUtils.sanitizeId(state.userId)
-
-                            val targetNode = if (cleanNode.isNotEmpty()) cleanNode else state.userId
-
-                            com.google.firebase.database.FirebaseDatabase.getInstance(NetworkConfig.FIREBASE_DATABASE_URL).getReference("calls").child(targetNode).removeValue()
-
-                        },
-
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626)),
-
-                        shape = RoundedCornerShape(12.dp)
-
-                    ) {
-
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-
-                            Icon(Icons.Filled.CallEnd, null, tint = Color.White, modifier = Modifier.size(18.dp))
-
-                            Spacer(Modifier.width(6.dp))
-
-                            Text("RECHAZAR", color = Color.White, fontWeight = FontWeight.Bold)
-
-                        }
-
-                    }
-
+        // --- AUTO-CONTESTAR DESDE BOTÓN DE NOTIFICACIÓN / PANTALLA BLOQUEADA ---
+        val autoAnswerCall = NeoCallStateHolder.pendingAutoAnswer.value
+        LaunchedEffect(autoAnswerCall) {
+            if (autoAnswerCall != null) {
+                NeoCallStateHolder.pendingAutoAnswer.value = null
+                NeoCallStateHolder.incomingCall.value = null
+                incomingCallInfo = null
+                NeoCallToneManager.stopIncomingRingtone(context)
+                NeoNotificationHelper.cancelCallNotification(context)
+                val cleanNode = NeoUtils.sanitizeId(state.userId)
+                val targetNode = if (cleanNode.isNotEmpty()) cleanNode else state.userId
+                val db = com.google.firebase.database.FirebaseDatabase.getInstance(NetworkConfig.FIREBASE_DATABASE_URL)
+                if (targetNode.isNotEmpty()) db.getReference("calls").child(targetNode).removeValue()
+                if (state.userId.isNotEmpty() && state.userId != targetNode) db.getReference("calls").child(state.userId).removeValue()
+                val ch = autoAnswerCall.channelId.ifEmpty {
+                    val cleanCaller = NeoUtils.sanitizeId(autoAnswerCall.callerId)
+                    if (cleanNode.isNotEmpty() && cleanCaller.isNotEmpty()) NeoUtils.getChatId(cleanNode, cleanCaller) else state.activeCallId
                 }
+                state = state.copy(
+                    activeChatName = autoAnswerCall.callerName,
+                    activeCallId = ch,
+                    currentScreen = Screen.Calling,
+                    isCallVideo = autoAnswerCall.isVideo,
+                    isCallOutgoing = false,
+                    activeCallOtherId = autoAnswerCall.callerId
+                )
+            }
+        }
 
-            )
+        // --- PANTALLA COMPLETA DE LLAMADA ENTRANTE (ESTILO WHATSAPP / TELÉFONO NORMAL) ---
+        val activeIncomingCall = incomingCallInfo ?: NeoCallStateHolder.incomingCall.value
+        if (activeIncomingCall != null && state.currentScreen != Screen.Calling) {
+            val call = activeIncomingCall
+            androidx.compose.ui.window.Dialog(
+                onDismissRequest = {},
+                properties = androidx.compose.ui.window.DialogProperties(
+                    usePlatformDefaultWidth = false,
+                    dismissOnBackPress = false,
+                    dismissOnClickOutside = false
+                )
+            ) {
+                val accentColor = if (call.isVideo) Color(0xFF00BFFF) else Color(0xFF00FF7F)
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color(0xFF06101C), Color(0xFF0B1F33), Color(0xFF050A12))
+                            )
+                        )
+                        .padding(horizontal = 28.dp, vertical = 56.dp)
+                ) {
+                    // Cabecera superior: contacto + tipo de llamada
+                    Column(
+                        modifier = Modifier.align(Alignment.TopCenter),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Surface(
+                            color = accentColor.copy(alpha = 0.16f),
+                            shape = RoundedCornerShape(50),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, accentColor.copy(alpha = 0.5f))
+                        ) {
+                            Text(
+                                text = if (call.isVideo) "📹 VIDEOLLAMADA HD ENTRANTE" else "📞 LLAMADA DE VOZ HD ENTRANTE",
+                                color = accentColor,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                            )
+                        }
+                        Spacer(Modifier.height(36.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(132.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    Brush.linearGradient(listOf(Color(0xFF00FF7F), Color(0xFF00BFFF)))
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = call.callerName.take(1).uppercase().ifEmpty { "N" },
+                                color = Color.Black,
+                                fontSize = 56.sp,
+                                fontWeight = FontWeight.Black
+                            )
+                        }
+                        Spacer(Modifier.height(24.dp))
+                        Text(
+                            text = call.callerName,
+                            color = Color.White,
+                            fontSize = 30.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = if (call.isVideo) "NeoMessage • Videollamada cifrada" else "NeoMessage • Audio HD cifrado",
+                            color = Color(0xFF94A3B8),
+                            fontSize = 14.sp
+                        )
+                    }
 
+                    // Botones inferiores gigantes: RECHAZAR y CONTESTAR
+                    Row(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .padding(bottom = 28.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            IconButton(
+                                onClick = {
+                                    NeoCallToneManager.stopAllTones(context)
+                                    NeoNotificationHelper.cancelCallNotification(context)
+                                    currentRingtone?.stop()
+                                    currentRingtone = null
+                                    NeoCallStateHolder.incomingCall.value = null
+                                    incomingCallInfo = null
+                                    val cleanNode = NeoUtils.sanitizeId(state.userId)
+                                    val targetNode = if (cleanNode.isNotEmpty()) cleanNode else state.userId
+                                    val db = com.google.firebase.database.FirebaseDatabase.getInstance(NetworkConfig.FIREBASE_DATABASE_URL)
+                                    if (targetNode.isNotEmpty()) db.getReference("calls").child(targetNode).removeValue()
+                                    if (state.userId.isNotEmpty() && state.userId != targetNode) db.getReference("calls").child(state.userId).removeValue()
+                                    if (call.channelId.isNotEmpty()) {
+                                        db.getReference("calls_live").child(call.channelId).child("ended").setValue(true)
+                                    }
+                                },
+                                modifier = Modifier
+                                    .size(76.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFFDC2626))
+                            ) {
+                                Icon(Icons.Filled.CallEnd, contentDescription = "Rechazar", tint = Color.White, modifier = Modifier.size(36.dp))
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            Text("RECHAZAR", color = Color(0xFFFCA5A5), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        }
+
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            IconButton(
+                                onClick = {
+                                    NeoCallToneManager.stopIncomingRingtone(context)
+                                    NeoNotificationHelper.cancelCallNotification(context)
+                                    currentRingtone?.stop()
+                                    currentRingtone = null
+                                    NeoCallStateHolder.incomingCall.value = null
+                                    incomingCallInfo = null
+                                    val cleanNode = NeoUtils.sanitizeId(state.userId)
+                                    val targetNode = if (cleanNode.isNotEmpty()) cleanNode else state.userId
+                                    val db = com.google.firebase.database.FirebaseDatabase.getInstance(NetworkConfig.FIREBASE_DATABASE_URL)
+                                    if (targetNode.isNotEmpty()) db.getReference("calls").child(targetNode).removeValue()
+                                    if (state.userId.isNotEmpty() && state.userId != targetNode) db.getReference("calls").child(state.userId).removeValue()
+                                    val ch = call.channelId.ifEmpty {
+                                        val cleanCaller = NeoUtils.sanitizeId(call.callerId)
+                                        if (cleanNode.isNotEmpty() && cleanCaller.isNotEmpty()) NeoUtils.getChatId(cleanNode, cleanCaller) else state.activeCallId
+                                    }
+                                    state = state.copy(
+                                        activeChatName = call.callerName,
+                                        activeCallId = ch,
+                                        currentScreen = Screen.Calling,
+                                        isCallVideo = call.isVideo,
+                                        isCallOutgoing = false,
+                                        activeCallOtherId = call.callerId
+                                    )
+                                },
+                                modifier = Modifier
+                                    .size(76.dp)
+                                    .clip(CircleShape)
+                                    .background(accentColor)
+                            ) {
+                                Icon(
+                                    if (call.isVideo) Icons.Filled.Videocam else Icons.Filled.Call,
+                                    contentDescription = "Contestar",
+                                    tint = Color.Black,
+                                    modifier = Modifier.size(36.dp)
+                                )
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            Text("CONTESTAR", color = accentColor, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+                        }
+                    }
+                }
+            }
         }
 
 

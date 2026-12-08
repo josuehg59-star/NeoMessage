@@ -119,31 +119,88 @@ object NeoNotificationHelper {
         notificationManager.notify(notifId, builder.build())
     }
 
-    fun showCallNotification(context: Context, callerName: String) {
+    fun showCallNotification(
+        context: Context,
+        callerName: String,
+        callerId: String = "",
+        channelId: String = "",
+        isVideo: Boolean = false
+    ) {
         val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        
-        val intent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+
+        // Canal de llamadas visual de alta prioridad SIN sonido duplicado
+        // (El sonido y vibración limpios los gestiona únicamente NeoCallToneManager para evitar doble timbre)
+        val callChannelId = "neo_calls_hd_v2"
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                callChannelId,
+                "Llamadas NeoMessage HD",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Alertas visuales de llamadas entrantes (timbre limpio gestionado por NeoCallToneManager)"
+                setSound(null, null)
+                enableVibration(false)
+                enableLights(true)
+                lightColor = android.graphics.Color.GREEN
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            }
+            notificationManager.createNotificationChannel(channel)
         }
-        val pendingIntent = PendingIntent.getActivity(
-            context, 0, intent,
-            PendingIntent.FLAG_IMMUTABLE
+
+        // Intent principal / pantalla completa para mostrar pantalla de Contestar/Rechazar
+        val showIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(CallActionReceiver.EXTRA_CALL_ACTION, "SHOW")
+            putExtra(CallActionReceiver.EXTRA_CALLER_NAME, callerName)
+            putExtra(CallActionReceiver.EXTRA_CALLER_ID, callerId)
+            putExtra(CallActionReceiver.EXTRA_CHANNEL_ID, channelId)
+            putExtra(CallActionReceiver.EXTRA_IS_VIDEO, isVideo)
+        }
+        val showPendingIntent = PendingIntent.getActivity(
+            context, 7701, showIntent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
-        val builder = NotificationCompat.Builder(context, "neo_calls")
-            .setSmallIcon(android.R.drawable.sym_def_app_icon)
-            .setContentTitle("📞 LLAMADA ENTRANTE")
+        // Botón CONTESTAR directo desde notificación o pantalla bloqueada
+        val answerIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(CallActionReceiver.EXTRA_CALL_ACTION, "ANSWER")
+            putExtra(CallActionReceiver.EXTRA_CALLER_NAME, callerName)
+            putExtra(CallActionReceiver.EXTRA_CALLER_ID, callerId)
+            putExtra(CallActionReceiver.EXTRA_CHANNEL_ID, channelId)
+            putExtra(CallActionReceiver.EXTRA_IS_VIDEO, isVideo)
+        }
+        val answerPendingIntent = PendingIntent.getActivity(
+            context, 7702, answerIntent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+
+        // Botón RECHAZAR directo sin abrir la app
+        val declineIntent = Intent(context, CallActionReceiver::class.java).apply {
+            action = CallActionReceiver.ACTION_DECLINE_CALL
+            putExtra(CallActionReceiver.EXTRA_CHANNEL_ID, channelId)
+        }
+        val declinePendingIntent = PendingIntent.getBroadcast(
+            context, 7703, declineIntent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+
+        val callTitle = if (isVideo) "📹 VIDEOLLAMADA ENTRANTE" else "📞 LLAMADA ENTRANTE"
+        val builder = NotificationCompat.Builder(context, callChannelId)
+            .setSmallIcon(android.R.drawable.sym_call_incoming)
+            .setContentTitle(callTitle)
             .setContentText("$callerName te está llamando...")
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setOngoing(true)
             .setAutoCancel(false)
-            .setFullScreenIntent(pendingIntent, true)
-            .setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE))
-            .setVibrate(longArrayOf(0, 1000, 500, 1000))
-            .setDefaults(NotificationCompat.DEFAULT_LIGHTS)
-            .setContentIntent(pendingIntent)
-            .extend(NotificationCompat.WearableExtender()) // Vibración y timbre en el Smartwatch
+            .setSilent(true)
+            .setFullScreenIntent(showPendingIntent, true)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setContentIntent(showPendingIntent)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "❌ RECHAZAR", declinePendingIntent)
+            .addAction(android.R.drawable.ic_menu_call, "✅ CONTESTAR", answerPendingIntent)
+            .extend(NotificationCompat.WearableExtender()) // Vibración y aviso en el Smartwatch
 
         notificationManager.notify(777, builder.build())
     }

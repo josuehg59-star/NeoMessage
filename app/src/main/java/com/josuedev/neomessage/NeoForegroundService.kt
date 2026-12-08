@@ -343,8 +343,30 @@ class NeoForegroundService : Service() {
         callsRef.addValueEventListener(object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
                 val incoming = snapshot.child("callerName").getValue(String::class.java)
-                if (incoming != null) {
-                    NeoNotificationHelper.showCallNotification(this@NeoForegroundService, incoming)
+                val cId = snapshot.child("callerId").getValue(String::class.java) ?: ""
+                val chId = snapshot.child("channelId").getValue(String::class.java) ?: ""
+                val isVideo = snapshot.child("isVideo").getValue(Boolean::class.java) ?: false
+                val ts = snapshot.child("timestamp").getValue(Long::class.java) ?: 0L
+                val isFresh = ts == 0L || (System.currentTimeMillis() - ts) < 90_000L
+
+                if (incoming != null && isFresh) {
+                    val cleanCaller = NeoUtils.sanitizeId(cId)
+                    if (cleanCaller.isNotEmpty() && cleanId.isNotEmpty() && cleanCaller == cleanId) return
+                    if (!NeoVoiceCallManager.isInCall()) {
+                        NeoCallStateHolder.incomingCall.value = IncomingCall(incoming, cId, chId, isVideo)
+                        NeoNotificationHelper.showCallNotification(
+                            this@NeoForegroundService,
+                            callerName = incoming,
+                            callerId = cId,
+                            channelId = chId,
+                            isVideo = isVideo
+                        )
+                        NeoCallToneManager.startIncomingRingtone(this@NeoForegroundService)
+                    }
+                } else {
+                    NeoCallStateHolder.incomingCall.value = null
+                    NeoNotificationHelper.cancelCallNotification(this@NeoForegroundService)
+                    NeoCallToneManager.stopIncomingRingtone(this@NeoForegroundService)
                 }
             }
             override fun onCancelled(error: DatabaseError) {}

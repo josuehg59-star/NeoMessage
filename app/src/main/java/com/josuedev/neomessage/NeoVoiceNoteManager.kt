@@ -17,6 +17,25 @@ object NeoVoiceNoteManager {
 
     private var activePlayer: MediaPlayer? = null
     private var currentPlayingId: String? = null
+    @Volatile private var playbackSpeed: Float = 1.0f
+
+    fun getCurrentSpeed(): Float = playbackSpeed
+
+    fun cycleSpeed(): Float {
+        playbackSpeed = when {
+            playbackSpeed < 1.25f -> 1.5f
+            playbackSpeed < 1.75f -> 2.0f
+            else -> 1.0f
+        }
+        try {
+            activePlayer?.let { p ->
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && p.isPlaying) {
+                    p.playbackParams = p.playbackParams.setSpeed(playbackSpeed)
+                }
+            }
+        } catch (_: Exception) {}
+        return playbackSpeed
+    }
 
     // 1. INICIAR GRABACIÓN DE NOTA DE VOZ (AAC/M4A)
     fun startRecording(context: Context): Boolean {
@@ -117,6 +136,11 @@ object NeoVoiceNoteManager {
             val player = MediaPlayer().apply {
                 setDataSource(tempFile.absolutePath)
                 prepare()
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && playbackSpeed != 1.0f) {
+                    try {
+                        playbackParams = playbackParams.setSpeed(playbackSpeed)
+                    } catch (_: Exception) {}
+                }
                 start()
                 setOnCompletionListener {
                     currentPlayingId = null

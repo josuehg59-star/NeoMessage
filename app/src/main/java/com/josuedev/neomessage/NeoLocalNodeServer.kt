@@ -218,12 +218,7 @@ object NeoLocalNodeServer {
                                             )
                                             dao.insertMessage(entity)
 
-                                            // Timbre y notificación
-                                            try {
-                                                val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-                                                RingtoneManager.getRingtone(context, uri)?.play()
-                                            } catch (_: Exception) {}
-
+                                            // Notificación limpia (sin doble sonido encimado)
                                             NeoNotificationHelper.showNotification(
                                                 context,
                                                 "Mensaje de $senderName",
@@ -441,12 +436,7 @@ object NeoLocalNodeServer {
                             )
                             dao.insertMessage(entity)
 
-                            // Sonido y notificación inmediata
-                            try {
-                                val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-                                RingtoneManager.getRingtone(context, uri)?.play()
-                            } catch (_: Exception) {}
-
+                            // Notificación inmediata limpia (sin doble sonido encimado)
                             NeoNotificationHelper.showNotification(
                                 context,
                                 "Mensaje de $senderName",

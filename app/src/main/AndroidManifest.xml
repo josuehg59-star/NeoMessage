@@ -1,7 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools"
-    package="com.josuedev.neomessage">
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Características opcionales para que TODOS los modelos de celular y tablet permitan instalar el APK -->
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.front" android:required="false" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+    <uses-feature android:name="android.hardware.location" android:required="false" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
+    <uses-feature android:name="android.hardware.fingerprint" android:required="false" />
+    <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
@@ -111,7 +121,7 @@
             android:name=".NeoForegroundService"
             android:enabled="true"
             android:exported="false"
-            android:foregroundServiceType="dataSync|microphone|phoneCall" />
+            android:foregroundServiceType="dataSync" />
 
         <service
             android:name=".NeoMessagingService"
@@ -134,6 +144,11 @@
         <!-- Receptor de respuesta rápida para Relojes Inteligentes (Smartwatches) -->
         <receiver
             android:name=".SmartwatchReplyReceiver"
+            android:exported="false" />
+
+        <!-- Receptor de acciones de llamada (Rechazar directo desde notificación / pantalla bloqueada) -->
+        <receiver
+            android:name=".CallActionReceiver"
             android:exported="false" />
 
     </application>

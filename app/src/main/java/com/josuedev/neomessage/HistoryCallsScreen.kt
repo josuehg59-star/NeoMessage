@@ -159,8 +159,9 @@ fun HistoryCallsScreen(
                 }
                 items(filteredLogs.size) { i ->
                     val log = filteredLogs[i]
-                    val isOutgoing = log.callerId == myId
-                    val contactName = if (isOutgoing) log.receiverName else log.callerName
+                    val isOutgoing = NeoUtils.sanitizeId(log.callerId) == myId
+                    val contactName = if (isOutgoing) log.receiverName.ifBlank { log.receiverId } else log.callerName.ifBlank { log.callerId }
+                    val contactPhone = if (isOutgoing) NeoUtils.sanitizeId(log.receiverId) else NeoUtils.sanitizeId(log.callerId)
                     val callIcon = when (log.type) {
                         "missed" -> Icons.Filled.CallMissed
                         "incoming" -> Icons.Filled.CallReceived
@@ -168,11 +169,13 @@ fun HistoryCallsScreen(
                     }
                     val iconColor = if (log.type == "missed") Color.Red else Color(0xFF00FF7F)
                     val timeStr = SimpleDateFormat("dd/MM HH:mm", Locale.getDefault()).format(Date(log.timestamp))
+                    val durStr = if (log.durationSec > 0) " · %02d:%02d".format(log.durationSec / 60, log.durationSec % 60) else ""
+                    val kindBadge = if (log.isVideo) "📹 " else ""
 
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onCallClick(contactName) }
+                            .clickable { onCallClick("$contactName|$contactPhone") }
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -194,7 +197,7 @@ fun HistoryCallsScreen(
                                 Icon(callIcon, null, tint = iconColor, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
-                                    "${if (log.type == "missed") "Perdida" else if (isOutgoing) "Saliente" else "Entrante"} · $timeStr",
+                                    "$kindBadge${if (log.type == "missed") "Perdida" else if (isOutgoing) "Saliente" else "Entrante"} · $timeStr$durStr",
                                     color = textSubColor, fontSize = 13.sp
                                 )
                             }

@@ -274,5 +274,7 @@ data class CallLog(
     val receiverName: String = "",
     val receiverId: String = "",
     val timestamp: Long = 0L,
-    val type: String = "outgoing" // "outgoing" | "incoming" | "missed"
+    val type: String = "outgoing", // "outgoing" | "incoming" | "missed"
+    val durationSec: Int = 0,
+    val isVideo: Boolean = false
 )

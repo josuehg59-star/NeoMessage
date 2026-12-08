@@ -1881,6 +1881,48 @@
             }
         }
 
+    
+        /* === COMPATIBILIDAD UNIVERSAL IPHONE (iOS SAFARI / PWA) Y TODOS LOS NAVEGADORES MÓVILES === */
+        html {
+            height: -webkit-fill-available;
+            -webkit-text-size-adjust: 100%;
+        }
+        body {
+            height: 100vh;
+            height: 100dvh;
+            min-height: -webkit-fill-available;
+            padding-top: env(safe-area-inset-top, 0px);
+            padding-bottom: env(safe-area-inset-bottom, 0px);
+            padding-left: env(safe-area-inset-left, 0px);
+            padding-right: env(safe-area-inset-right, 0px);
+            overscroll-behavior-y: none;
+            -webkit-overflow-scrolling: touch;
+        }
+        @media (max-width: 768px) {
+            input, textarea, select {
+                font-size: 16px !important; /* Evita zoom forzado en iPhone Safari */
+            }
+            button {
+                min-height: 40px;
+                touch-action: manipulation;
+            }
+            .qr-card {
+                max-height: 92dvh;
+                overflow-y: auto;
+                -webkit-overflow-scrolling: touch;
+            }
+        }
+        .ios-install-hint {
+            display: none;
+            background: linear-gradient(135deg, rgba(0,191,255,0.16), rgba(0,255,127,0.12));
+            border: 1px solid rgba(0,191,255,0.45);
+            color: #E2E8F0;
+            font-size: 12px;
+            padding: 10px 12px;
+            border-radius: 10px;
+            text-align: center;
+            line-height: 1.4;
+        }
     </style>
 </head>
 <body data-theme="default">
@@ -1949,9 +1991,19 @@
                     <input type="tel" id="directLoginPhone" placeholder="Ej: 9612765041" maxlength="10" style="width: 100%; background: #0F172A; border: 1.5px solid #334155; border-radius: 10px; padding: 12px; color: #FFF; font-size: 16px; font-weight: bold; letter-spacing: 1px; box-sizing: border-box;">
                 </div>
 
+                <div id="iosInstallHint" class="ios-install-hint">
+                    🍎 <b>¿Usas iPhone?</b> Toca el botón <b>Compartir (⬆️)</b> en Safari y elige <b>"Agregar a inicio"</b> para tener NeoMessage como app nativa en pantalla completa.
+                </div>
+
                 <div>
-                    <label style="font-size: 12px; color: #94A3B8; font-weight: 600; display: block; margin-bottom: 4px;">Tu Nombre o Alias (Opcional):</label>
-                    <input type="text" id="directLoginName" placeholder="Tu nombre" style="width: 100%; background: #0F172A; border: 1.5px solid #334155; border-radius: 10px; padding: 12px; color: #FFF; font-size: 15px; box-sizing: border-box;">
+                    <label style="font-size: 12px; color: #94A3B8; font-weight: 600; display: block; margin-bottom: 4px;">Tu Nombre Completo (Único, anti-suplantación):</label>
+                    <input type="text" id="directLoginName" placeholder="Ej: Josué Hernández" autocomplete="name" style="width: 100%; background: #0F172A; border: 1.5px solid #334155; border-radius: 10px; padding: 12px; color: #FFF; font-size: 16px; box-sizing: border-box;">
+                </div>
+
+                <div>
+                    <label style="font-size: 12px; color: #FACC15; font-weight: 700; display: block; margin-bottom: 4px;">🔒 PIN de Seguridad (6 dígitos obligatorio):</label>
+                    <input type="password" inputmode="numeric" id="directLoginPin" placeholder="••••••" maxlength="6" autocomplete="off" style="width: 100%; background: #0F172A; border: 1.5px solid #FACC15; border-radius: 10px; padding: 12px; color: #FFF; font-size: 18px; font-weight: bold; letter-spacing: 6px; text-align: center; box-sizing: border-box;">
+                    <div style="font-size: 11px; color: #94A3B8; margin-top: 4px;">Si ya tienes cuenta, usa tu PIN de 6 dígitos. Si eres nuevo, crea uno de 6 dígitos para proteger tu número.</div>
                 </div>
 
                 <div id="directLoginError" style="display: none; background: rgba(239, 68, 68, 0.15); border: 1px solid #EF4444; color: #FCA5A5; font-size: 12px; padding: 10px; border-radius: 8px; font-weight: bold; text-align: center;"></div>
@@ -2893,28 +2945,42 @@
             try {
                 stopPhoneTone();
                 const ctx = getAudioContext();
+                const activeNodes = [];
+                let timerId = null;
+
+                const playDualPulse = (f1, f2, durSec, vol) => {
+                    const now = ctx.currentTime;
+                    const g = ctx.createGain();
+                    const o1 = ctx.createOscillator();
+                    const o2 = ctx.createOscillator();
+                    o1.type = 'sine'; o2.type = 'sine';
+                    o1.frequency.setValueAtTime(f1, now);
+                    o2.frequency.setValueAtTime(f2, now);
+                    g.gain.setValueAtTime(0.0001, now);
+                    g.gain.linearRampToValueAtTime(vol, now + 0.03);
+                    g.gain.setValueAtTime(vol, now + durSec - 0.04);
+                    g.gain.linearRampToValueAtTime(0.0001, now + durSec);
+                    o1.connect(g); o2.connect(g); g.connect(ctx.destination);
+                    o1.start(now); o2.start(now);
+                    o1.stop(now + durSec + 0.02); o2.stop(now + durSec + 0.02);
+                    activeNodes.push(o1, o2, g);
+                };
+
                 if (type === 'ringback') {
-                    // Tono de timbrado de llamada saliente (Tuuut ... Tuuut)
-                    const osc = ctx.createOscillator();
-                    const gain = ctx.createGain();
-                    osc.type = 'sine';
-                    osc.frequency.setValueAtTime(440, ctx.currentTime);
-                    gain.gain.setValueAtTime(0.08, ctx.currentTime);
-                    osc.connect(gain);
-                    gain.connect(ctx.destination);
-                    osc.start();
-                    audioRingOsc = { osc, gain, ctx };
+                    // Tono telefonico real estandar 440+480 Hz (1.5s tono + 3.0s pausa, cero distorsion)
+                    const cycle = () => playDualPulse(440, 480, 1.5, 0.07);
+                    cycle();
+                    timerId = setInterval(cycle, 4500);
+                    audioRingOsc = { timerId, activeNodes };
                 } else if (type === 'ringtone') {
-                    // Tono melodioso de llamada entrante
-                    const osc = ctx.createOscillator();
-                    const gain = ctx.createGain();
-                    osc.type = 'triangle';
-                    osc.frequency.setValueAtTime(587.33, ctx.currentTime); // D5
-                    gain.gain.setValueAtTime(0.12, ctx.currentTime);
-                    osc.connect(gain);
-                    gain.connect(ctx.destination);
-                    osc.start();
-                    audioRingOsc = { osc, gain, ctx };
+                    // Timbre telefonico melodioso suave estilo WhatsApp (2 pulsos + pausa limpia)
+                    const cycle = () => {
+                        playDualPulse(659.25, 880, 0.35, 0.08);
+                        setTimeout(() => { if (audioRingOsc) playDualPulse(783.99, 1046.5, 0.45, 0.08); }, 420);
+                    };
+                    cycle();
+                    timerId = setInterval(cycle, 2800);
+                    audioRingOsc = { timerId, activeNodes };
                 }
             } catch (_) {}
         }
@@ -2922,8 +2988,11 @@
         function stopPhoneTone() {
             if (audioRingOsc) {
                 try {
-                    audioRingOsc.osc.stop();
-                    audioRingOsc.osc.disconnect();
+                    if (audioRingOsc.timerId) clearInterval(audioRingOsc.timerId);
+                    if (audioRingOsc.osc) { audioRingOsc.osc.stop(); audioRingOsc.osc.disconnect(); }
+                    if (audioRingOsc.activeNodes) {
+                        audioRingOsc.activeNodes.forEach(n => { try { if (n.stop) n.stop(); n.disconnect(); } catch (_) {} });
+                    }
                 } catch (_) {}
                 audioRingOsc = null;
             }
@@ -2962,7 +3031,7 @@
         }
 
         function showNativeDesktopNotification(senderName, text, chatId) {
-            if (!('Notification' in window)) return;
+            if (typeof Notification === 'undefined' || !('Notification' in window)) return;
             if (Notification.permission !== 'granted') return;
 
             try {
@@ -3041,7 +3110,7 @@
         }
 
         function requestDesktopNotificationPermission(interactive = false) {
-            if (!('Notification' in window)) {
+            if (typeof Notification === 'undefined' || !('Notification' in window)) {
                 if (interactive) alert('Tu navegador no cuenta con soporte para notificaciones de escritorio.');
                 return;
             }
@@ -3066,7 +3135,7 @@
         function checkAndUpdateDesktopNotifBanner() {
             const banner = document.getElementById('desktopNotifBanner');
             if (!banner) return;
-            if (!('Notification' in window) || Notification.permission === 'granted' || localStorage.getItem('neo_dismiss_notif_banner') === '1') {
+            if (typeof Notification === 'undefined' || !('Notification' in window) || Notification.permission === 'granted' || localStorage.getItem('neo_dismiss_notif_banner') === '1') {
                 banner.style.display = 'none';
             } else {
                 banner.style.display = 'flex';
@@ -4913,6 +4982,247 @@
 
             // 8. Notificaciones de escritorio en PC
             checkAndUpdateDesktopNotifBanner();
+        }
+
+        
+        // =========================================================================
+        // COMPATIBILIDAD UNIVERSAL (IPHONE SAFARI / SAMSUNG / HUAWEI / WEBVIEWS)
+        // + SEGURIDAD ANTI-DUPLICADOS Y ANTI-SUPLANTACIÓN EN REGISTRO WEB/IPHONE
+        // =========================================================================
+        (function initUniversalBrowserCompat() {
+            // 1. Polyfill seguro de localStorage para Safari Privado o WebViews restringidos
+            try {
+                const testKey = '__neo_ls_test__';
+                window.localStorage.setItem(testKey, '1');
+                window.localStorage.removeItem(testKey);
+            } catch (_) {
+                const memStore = {};
+                try {
+                    Object.defineProperty(window, 'localStorage', {
+                        value: {
+                            getItem: (k) => (k in memStore ? memStore[k] : null),
+                            setItem: (k, v) => { memStore[k] = String(v); },
+                            removeItem: (k) => { delete memStore[k]; },
+                            clear: () => { Object.keys(memStore).forEach(k => delete memStore[k]); }
+                        },
+                        configurable: true
+                    });
+                } catch (_) {}
+            }
+
+            // 2. Fallback seguro de navigator.clipboard para HTTP, iOS antiguo y navegadores QR
+            if (!navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') {
+                try {
+                    const fallbackCopy = function(text) {
+                        return new Promise(function(resolve) {
+                            try {
+                                const ta = document.createElement('textarea');
+                                ta.value = text;
+                                ta.style.position = 'fixed';
+                                ta.style.opacity = '0';
+                                document.body.appendChild(ta);
+                                ta.focus();
+                                ta.select();
+                                document.execCommand('copy');
+                                document.body.removeChild(ta);
+                            } catch (_) {}
+                            resolve();
+                        });
+                    };
+                    if (!navigator.clipboard) {
+                        Object.defineProperty(navigator, 'clipboard', { value: { writeText: fallbackCopy }, configurable: true });
+                    } else {
+                        navigator.clipboard.writeText = fallbackCopy;
+                    }
+                } catch (_) {}
+            }
+
+            // 3. Mostrar guía de instalación nativa si es iPhone Safari no instalado aún
+            window.addEventListener('DOMContentLoaded', function() {
+                try {
+                    const ua = navigator.userAgent || '';
+                    const isIos = /iPhone|iPad|iPod/i.test(ua);
+                    const isStandalone = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+                    const hint = document.getElementById('iosInstallHint');
+                    if (hint && isIos && !isStandalone) {
+                        hint.style.display = 'block';
+                    }
+                } catch (_) {}
+            });
+        })();
+
+        function normalizeWebUniqueName(raw) {
+            try {
+                return String(raw || '').trim().toLowerCase()
+                    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+                    .replace(/[^a-z0-9 ]/g, '')
+                    .replace(/\s+/g, ' ').trim().replace(/ /g, '_');
+            } catch (_) {
+                return String(raw || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '_');
+            }
+        }
+
+        function isWebFakePhone(digits) {
+            if (!digits || digits.length !== 10) return true;
+            if (/^(\d)\1{9}$/.test(digits)) return true;
+            const bad = ['1234567890', '0123456789', '0987654321', '9876543210', '1122334455', '1234512345'];
+            return bad.indexOf(digits) !== -1;
+        }
+
+        function switchLoginView(view) {
+            try {
+                const vPhone = document.getElementById('loginViewPhone');
+                const vCode = document.getElementById('loginViewCode');
+                const vQr = document.getElementById('loginViewQr');
+                const bPhone = document.getElementById('tabPhoneLoginBtn');
+                const bCode = document.getElementById('tabSixDigitsBtn');
+                const bQr = document.getElementById('tabQrLoginBtn');
+
+                if (vPhone) vPhone.style.display = (view === 'phone') ? 'flex' : 'none';
+                if (vCode) vCode.style.display = (view === 'code') ? 'flex' : 'none';
+                if (vQr) vQr.style.display = (view === 'qr') ? 'flex' : 'none';
+
+                const tabs = [
+                    { btn: bPhone, active: view === 'phone' },
+                    { btn: bCode, active: view === 'code' },
+                    { btn: bQr, active: view === 'qr' }
+                ];
+                tabs.forEach(function(t) {
+                    if (!t.btn) return;
+                    t.btn.style.borderBottom = t.active ? '3px solid var(--neon-green)' : '3px solid transparent';
+                    t.btn.style.color = t.active ? 'var(--neon-green)' : 'var(--text-secondary)';
+                });
+                if (view === 'qr' && typeof generateNewQRSession === 'function') {
+                    generateNewQRSession();
+                }
+            } catch (_) {}
+        }
+
+        function showDirectLoginErr(msg) {
+            const box = document.getElementById('directLoginError');
+            if (box) {
+                box.textContent = msg;
+                box.style.display = 'block';
+            } else {
+                alert(msg);
+            }
+        }
+
+        function performDirectPhoneLogin() {
+            const phoneEl = document.getElementById('directLoginPhone');
+            const nameEl = document.getElementById('directLoginName');
+            const pinEl = document.getElementById('directLoginPin');
+            const errBox = document.getElementById('directLoginError');
+            const btn = document.getElementById('btnDirectPhoneLogin');
+            if (errBox) errBox.style.display = 'none';
+
+            const rawPhone = (phoneEl ? phoneEl.value : '').replace(/\D/g, '').slice(-10);
+            const rawName = (nameEl ? nameEl.value : '').trim();
+            const rawPin = (pinEl ? pinEl.value : '').replace(/\D/g, '');
+
+            if (rawPhone.length !== 10 || isWebFakePhone(rawPhone)) {
+                showDirectLoginErr('❌ Ingresa un número celular real y válido de 10 dígitos (ej: 9612765041).');
+                return;
+            }
+            if (rawPin.length !== 6) {
+                showDirectLoginErr('🔒 Por seguridad anti-suplantación, ingresa un PIN de exactamente 6 dígitos.');
+                return;
+            }
+
+            if (btn) { btn.disabled = true; btn.textContent = '⏳ VERIFICANDO IDENTIDAD...'; }
+
+            db.ref('users').once('value', function(allSnap) {
+                try {
+                    const allUsers = allSnap.val() || {};
+                    const existingUser = allUsers[rawPhone] || null;
+
+                    if (existingUser) {
+                        // CUENTA EXISTENTE: VALIDAR PIN ESTRICTO PARA PREVENIR ROBO O EXTORSIÓN
+                        const savedPin = String(existingUser.securityPin || existingUser.nexus_pin || '').trim();
+                        if (!savedPin || savedPin.length !== 6) {
+                            if (btn) { btn.disabled = false; btn.textContent = '⚡ CONECTAR Y SINCRONIZAR'; }
+                            showDirectLoginErr('🛡️ Esta cuenta pertenece a un celular Android sin PIN web. Vincúlala usando la pestaña "🔢 Código de 6 Dígitos" o "📷 Escanear QR" desde tu celular.');
+                            return;
+                        }
+                        if (savedPin !== rawPin) {
+                            if (btn) { btn.disabled = false; btn.textContent = '⚡ CONECTAR Y SINCRONIZAR'; }
+                            showDirectLoginErr('❌ PIN INCORRECTO. Acceso denegado para proteger al titular de este número.');
+                            return;
+                        }
+
+                        const finalName = existingUser.name || rawName || ('Usuario ' + rawPhone.slice(-4));
+                        myPhone = rawPhone;
+                        myName = finalName;
+                        localStorage.setItem('neo_user_phone', myPhone);
+                        localStorage.setItem('neo_user_name', myName);
+                        db.ref('linked_devices/' + myPhone + '/' + Date.now()).set({
+                            name: (/iPhone|iPad/i.test(navigator.userAgent) ? 'iPhone / iOS Web' : 'Navegador Web Seguro'),
+                            time: new Date().toLocaleString()
+                        });
+                        if (btn) { btn.disabled = false; btn.textContent = '⚡ CONECTAR Y SINCRONIZAR'; }
+                        showToast('🔐 Bienvenido de nuevo, ' + myName);
+                        initApp();
+                    } else {
+                        // CUENTA NUEVA (EJ. IPHONE O NUEVO CLIENTE WEB): VALIDAR NOMBRE ÚNICO ANTI-DUPLICADOS
+                        const normNew = normalizeWebUniqueName(rawName);
+                        if (rawName.length < 3 || normNew.length < 3) {
+                            if (btn) { btn.disabled = false; btn.textContent = '⚡ CONECTAR Y SINCRONIZAR'; }
+                            showDirectLoginErr('❌ Escribe tu nombre completo real (mínimo 3 letras) para registrar tu cuenta.');
+                            return;
+                        }
+                        let duplicateFound = false;
+                        Object.keys(allUsers).forEach(function(k) {
+                            const u = allUsers[k];
+                            if (k !== rawPhone && u && u.name && normalizeWebUniqueName(u.name) === normNew) {
+                                duplicateFound = true;
+                            }
+                        });
+                        if (duplicateFound) {
+                            if (btn) { btn.disabled = false; btn.textContent = '⚡ CONECTAR Y SINCRONIZAR'; }
+                            showDirectLoginErr('🚫 El nombre "' + rawName + '" ya está registrado por otro usuario. Por seguridad contra engaños, agrega tu apellido o elige otro nombre.');
+                            return;
+                        }
+
+                        let webDevId = localStorage.getItem('neo_web_device_id');
+                        if (!webDevId) {
+                            webDevId = 'WEB-' + Math.random().toString(36).slice(2, 10).toUpperCase() + '-' + Date.now();
+                            localStorage.setItem('neo_web_device_id', webDevId);
+                        }
+                        const devLabel = /iPhone|iPad/i.test(navigator.userAgent) ? 'APPLE IPHONE (WEB PWA)' : 'NAVEGADOR WEB';
+
+                        db.ref('users/' + rawPhone).update({
+                            id: rawPhone,
+                            name: rawName,
+                            securityPin: rawPin,
+                            deviceId: webDevId,
+                            deviceModel: devLabel,
+                            online: true,
+                            status: 'Online',
+                            loginTime: Date.now(),
+                            lastSeen: firebase.database.ServerValue.TIMESTAMP
+                        });
+                        db.ref('usernames_registry/' + normNew).set({
+                            phone: rawPhone,
+                            name: rawName,
+                            updatedAt: Date.now()
+                        });
+
+                        myPhone = rawPhone;
+                        myName = rawName;
+                        localStorage.setItem('neo_user_phone', myPhone);
+                        localStorage.setItem('neo_user_name', myName);
+                        if (btn) { btn.disabled = false; btn.textContent = '⚡ CONECTAR Y SINCRONIZAR'; }
+                        showToast('✅ Cuenta registrada y blindada con PIN para ' + myName);
+                        initApp();
+                    }
+                } catch (e) {
+                    if (btn) { btn.disabled = false; btn.textContent = '⚡ CONECTAR Y SINCRONIZAR'; }
+                    showDirectLoginErr('⚠️ Error al validar tu cuenta. Verifica tu conexión a internet.');
+                }
+            }, function() {
+                if (btn) { btn.disabled = false; btn.textContent = '⚡ CONECTAR Y SINCRONIZAR'; }
+                showDirectLoginErr('⚠️ Sin conexión con el servidor de identidad. Revisa tu internet e intenta nuevamente.');
+            });
         }
 
         // PROTOCOLO DE VINCULACIÓN SEGURA (QR DINÁMICO ANTIFRAUDE)

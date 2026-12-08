@@ -357,11 +357,7 @@ fun ChatRoomScreen(
              if (lastMsg != null) {
                  val cleanSenderId = NeoUtils.sanitizeId(lastMsg.senderId)
                  if (cleanSenderId.takeLast(10) != cleanMyId.takeLast(10) && lastMsg.timestamp > (System.currentTimeMillis() - 3000)) {
-                     try {
-                         val notification = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-                         val r = RingtoneManager.getRingtone(context, notification)
-                         r.play()
-                     } catch (_: Exception) {}
+                     NeoCallToneManager.playMessageNotificationTone(context)
                  }
              }
         }
@@ -413,8 +409,28 @@ fun ChatRoomScreen(
     var activeZoomBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
     var showContactInfoScreen by remember { mutableStateOf(false) }
     var showCreateQuoteDialog by remember { mutableStateOf(false) }
+    var showPrintOrderDialog by remember { mutableStateOf(false) }
+    var pinnedMsgText by remember { mutableStateOf<String?>(null) }
+    var pinnedMsgSender by remember { mutableStateOf<String?>(null) }
     var showHealthDialog by remember { mutableStateOf(false) }
     var annotatingPhotoUri by remember { mutableStateOf<android.net.Uri?>(null) }
+
+    // Escuchar mensaje fijado (Pinned Message) del chat en tiempo real
+    LaunchedEffect(chatId) {
+        try {
+            val pinRef = FirebaseDatabase.getInstance(NetworkConfig.FIREBASE_DATABASE_URL)
+                .getReference("chats").child(chatId).child("pinnedMessage")
+            pinRef.addValueEventListener(object : ValueEventListener {
+                override fun onDataChange(snapshot: DataSnapshot) {
+                    val pText = snapshot.child("text").getValue(String::class.java)
+                    val pSender = snapshot.child("sender").getValue(String::class.java)
+                    pinnedMsgText = pText?.takeIf { it.isNotBlank() }
+                    pinnedMsgSender = pSender
+                }
+                override fun onCancelled(error: DatabaseError) {}
+            })
+        } catch (_: Exception) {}
+    }
 
     // Monitoreo de transferencias P2P activas (2 GB - 4 GB)
     val activeTransfers by NeoP2PTransferManager.transfers.collectAsState()
@@ -455,6 +471,36 @@ fun ChatRoomScreen(
                     dao?.insertMessage(msg.toEntity(chatId))
                 } catch (e: Exception) {
                     android.util.Log.e("NEO_LOCAL_DB", "Error saving local message: ${e.message}")
+                }
+
+                // INVOCACIÓN DIRECTA @NeoAI / /imagine / /diseña EN CUALQUIER CHAT (EN PARALELO SIN BLOQUEAR ENVÍO)
+                val lowerCmd = currentText.lowercase()
+                if (lowerCmd.startsWith("@neoai") || lowerCmd.startsWith("/imagine") || lowerCmd.startsWith("/diseña")) {
+                    val aiQuery = currentText.replace(Regex("^@neoai\\s*", RegexOption.IGNORE_CASE), "").trim()
+                    if (aiQuery.isNotEmpty()) {
+                        coroutineScope.launch(Dispatchers.IO) {
+                            try {
+                                val aiResponse = NeoAiEngine.queryAi(context, aiQuery)
+                                val aiMsgId = database.push().key ?: UUID.randomUUID().toString()
+                                val aiMsg = CloudMessage(
+                                    id = aiMsgId,
+                                    text = aiResponse,
+                                    timestamp = System.currentTimeMillis() + 100L,
+                                    senderId = "neo_ai_assistant",
+                                    senderName = "✨ Neo AI",
+                                    rank = "IA"
+                                )
+                                try { dao?.insertMessage(aiMsg.toEntity(chatId)) } catch (_: Exception) {}
+                                try { database.child(aiMsgId).setValue(aiMsg) } catch (_: Exception) {}
+                                withContext(Dispatchers.Main) {
+                                    if (firebaseMessages.none { it.id == aiMsg.id }) {
+                                        firebaseMessages.add(aiMsg)
+                                        firebaseMessages.sortBy { it.timestamp }
+                                    }
+                                }
+                            } catch (_: Exception) {}
+                        }
+                    }
                 }
 
                 // 3. EMISIÓN INSTANTÁNEA UDP MESH (LLEGA EN < 1 ms A CUALQUIER TELÉFONO EN LA MISMA RED/HOTSPOT)
@@ -1076,6 +1122,52 @@ fun ChatRoomScreen(
         }
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().background(wallpaperBrush).padding(padding)) {
+            // BANNER DE MENSAJE FIJADO (PINNED MESSAGE ESTILO WHATSAPP)
+            if (!pinnedMsgText.isNullOrBlank()) {
+                Surface(
+                    color = Color(0xFF0F172A).copy(alpha = 0.96f),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, Color(0xFF00BFFF).copy(alpha = 0.5f))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Filled.PushPin, contentDescription = "Fijado", tint = Color(0xFF00BFFF), modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                "📌 Mensaje fijado${if (!pinnedMsgSender.isNullOrBlank()) " • $pinnedMsgSender" else ""}",
+                                color = Color(0xFF00BFFF),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                pinnedMsgText!!.take(120),
+                                color = Color.White,
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        IconButton(
+                            onClick = {
+                                pinnedMsgText = null
+                                pinnedMsgSender = null
+                                try {
+                                    FirebaseDatabase.getInstance(NetworkConfig.FIREBASE_DATABASE_URL)
+                                        .getReference("chats").child(chatId).child("pinnedMessage").removeValue()
+                                } catch (_: Exception) {}
+                            },
+                            modifier = Modifier.size(26.dp)
+                        ) {
+                            Icon(Icons.Filled.Close, contentDescription = "Desfijar", tint = Color.Gray, modifier = Modifier.size(16.dp))
+                        }
+                    }
+                }
+            }
+
             // BANNER DINÁMICO DE TRANSFERENCIA P2P (2 GB - 4 GB)
             val activeTransfer = activeTransfers.values.firstOrNull { it.status == NeoP2PTransferManager.TransferStatus.IN_PROGRESS }
             if (activeTransfer != null) {
@@ -1296,6 +1388,7 @@ fun ChatRoomScreen(
                 AttachmentMenu(bgColor = bgColor, textColor = textColor) { action ->
                     showAttachmentMenu = false
                     when (action) {
+                        "Imprimir" -> { showPrintOrderDialog = true }
                         "Foto a PDF" -> photoToPdfLauncher.launch("image/*")
                         "Galería" -> galleryLauncher.launch("image/*")
                         "Documento" -> documentLauncher.launch(arrayOf("*/*"))
@@ -1361,9 +1454,63 @@ fun ChatRoomScreen(
                 }
             }
 
+            // BARRA FLOTANTE DE RESPUESTAS RÁPIDAS CON ATAJOS (/)
+            val quickReplyShortcuts = remember {
+                listOf(
+                    "/precios" to "📋 Lista de Precios:\n• Impresión B/N Carta: \$2.00\n• Impresión Color Carta: \$5.00\n• Copias / Escaneo disponibles.\n¿Cuántas hojas necesitas?",
+                    "/imprimir" to "🖨️ Para imprimir tus archivos:\n1. Toca el clip (📎) y elige 'Imprimir' o 'Documento'\n2. Envía tu PDF o foto aquí\n3. Indícame copias y si es B/N o Color. ¡Listo!",
+                    "/ubicacion" to "📍 Estamos disponibles para entrega inmediata. Te paso la ubicación en un momento.",
+                    "/cuenta" to "💳 Datos para pago / transferencia:\nEnvíame tu comprobante aquí mismo en cuanto realices el pago.",
+                    "/horario" to "🕒 Horario de atención: Lunes a Sábado de 8:00 AM a 8:00 PM. ¡Estamos a tus órdenes!",
+                    "/gracias" to "✅ ¡Muchas gracias por tu preferencia! Cualquier cosa adicional aquí estamos para servirte."
+                )
+            }
+            val matchingShortcuts = remember(messageText) {
+                if (messageText.startsWith("/")) {
+                    val q = messageText.lowercase().trim()
+                    quickReplyShortcuts.filter { it.first.startsWith(q) || q == "/" }
+                } else emptyList()
+            }
+            AnimatedVisibility(visible = matchingShortcuts.isNotEmpty()) {
+                Surface(
+                    color = Color(0xFF0F172A),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, Color(0xFF00FF7F).copy(alpha = 0.45f))
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        matchingShortcuts.forEach { (cmd, fullMsg) ->
+                            SuggestionChip(
+                                onClick = { messageText = fullMsg },
+                                label = { Text("⚡ $cmd", color = Color(0xFF00FF7F), fontSize = 12.sp, fontWeight = FontWeight.Bold) },
+                                colors = SuggestionChipDefaults.suggestionChipColors(containerColor = Color(0xFF1E293B)),
+                                border = BorderStroke(1.dp, Color(0xFF00FF7F).copy(0.4f))
+                            )
+                        }
+                    }
+                }
+            }
+
             Surface(color = surfaceColor, shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)) {
                 Row(modifier = Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = { showAttachmentMenu = !showAttachmentMenu }) { Icon(Icons.Filled.AttachFile, null, tint = if (showAttachmentMenu) Color(0xFF00FF7F) else Color.Gray) }
+                    IconButton(
+                        onClick = { showNeoAiInChat = true },
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.AutoAwesome,
+                            contentDescription = "NeoAI Asistente y Diseñador",
+                            tint = Color(0xFF00BFFF),
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
                     OutlinedTextField(
                         value = messageText,
                         onValueChange = { 
@@ -1888,6 +2035,34 @@ fun ChatRoomScreen(
 
                     Spacer(Modifier.height(4.dp))
 
+                    // 2.0 FIJAR MENSAJE ARRIBA (PINNED) 📌
+                    OutlinedButton(
+                        onClick = {
+                            val pinPreview = when {
+                                targetMsg.text.startsWith("[Media]") -> "📷 Foto fijada"
+                                targetMsg.text.startsWith("[Voice]") -> "🎤 Nota de voz fijada"
+                                targetMsg.text.startsWith("[File]") -> "📄 Archivo fijado"
+                                else -> targetMsg.text.take(140)
+                            }
+                            pinnedMsgText = pinPreview
+                            pinnedMsgSender = targetMsg.senderName.ifBlank { "Chat" }
+                            try {
+                                FirebaseDatabase.getInstance(NetworkConfig.FIREBASE_DATABASE_URL)
+                                    .getReference("chats").child(chatId).child("pinnedMessage")
+                                    .setValue(mapOf("text" to pinPreview, "sender" to pinnedMsgSender, "msgId" to targetMsg.id, "ts" to System.currentTimeMillis()))
+                            } catch (_: Exception) {}
+                            Toast.makeText(context, "📌 Mensaje fijado arriba del chat", Toast.LENGTH_SHORT).show()
+                            selectedMessage = null
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF00BFFF)),
+                        border = BorderStroke(1.dp, Color(0xFF00BFFF).copy(0.6f))
+                    ) {
+                        Icon(Icons.Filled.PushPin, null, tint = Color(0xFF00BFFF), modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("📌 Fijar mensaje arriba")
+                    }
+
                     // 2. DESTACAR / GUARDAR MENSAJE ⭐
                     OutlinedButton(
                         onClick = {
@@ -2200,6 +2375,101 @@ fun ChatRoomScreen(
     }
 
     
+    // ========== DIÁLOGO PEDIDO DE IMPRESIÓN DIRECTA 🖨️ ==========
+    if (showPrintOrderDialog) {
+        var printColor by remember { mutableStateOf("Blanco y Negro") }
+        var printPaperSize by remember { mutableStateOf("Carta") }
+        var printCopies by remember { mutableIntStateOf(1) }
+        var printNotes by remember { mutableStateOf("") }
+
+        AlertDialog(
+            onDismissRequest = { showPrintOrderDialog = false },
+            containerColor = Color(0xFF0F172A),
+            title = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.Print, null, tint = Color(0xFF00FF7F))
+                    Spacer(Modifier.width(8.dp))
+                    Text("🖨️ Enviar a Imprimir", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Configura tu pedido de impresión y adjunta tu archivo:", color = Color.LightGray, fontSize = 12.sp)
+
+                    Text("Tipo de impresión:", color = Color(0xFF00BFFF), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("Blanco y Negro", "Color").forEach { opt ->
+                            FilterChip(
+                                selected = printColor == opt,
+                                onClick = { printColor = opt },
+                                label = { Text(opt, fontSize = 12.sp) }
+                            )
+                        }
+                    }
+
+                    Text("Tamaño de hoja:", color = Color(0xFF00BFFF), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("Carta", "Oficio", "Foto 4x6").forEach { opt ->
+                            FilterChip(
+                                selected = printPaperSize == opt,
+                                onClick = { printPaperSize = opt },
+                                label = { Text(opt, fontSize = 12.sp) }
+                            )
+                        }
+                    }
+
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                        Text("Copias:", color = Color(0xFF00BFFF), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedButton(onClick = { if (printCopies > 1) printCopies-- }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(34.dp)) { Text("-") }
+                            Text("$printCopies", color = Color.White, fontWeight = FontWeight.Black, fontSize = 16.sp, modifier = Modifier.padding(horizontal = 14.dp))
+                            OutlinedButton(onClick = { printCopies++ }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(34.dp)) { Text("+") }
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = printNotes,
+                        onValueChange = { printNotes = it },
+                        label = { Text("Indicaciones (ej. Doble cara, engargolado)") },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = Color.White,
+                            unfocusedTextColor = Color.White,
+                            focusedBorderColor = Color(0xFF00FF7F)
+                        ),
+                        singleLine = true
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val orderText = buildString {
+                            append("🖨️ *PEDIDO DE IMPRESIÓN*\n")
+                            append("• Tipo: $printColor\n")
+                            append("• Hoja: $printPaperSize\n")
+                            append("• Copias: $printCopies\n")
+                            if (printNotes.isNotBlank()) append("• Notas: ${printNotes.trim()}\n")
+                            append("📎 Adjuntando archivo a continuación...")
+                        }
+                        showPrintOrderDialog = false
+                        messageText = orderText
+                        sendMessage()
+                        documentLauncher.launch(arrayOf("*/*"))
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00FF7F))
+                ) {
+                    Text("📎 Adjuntar y Enviar", color = Color.Black, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPrintOrderDialog = false }) {
+                    Text("Cancelar", color = Color.Gray)
+                }
+            }
+        )
+    }
+
     // ========== DIÁLOGO NEOAI EN CHAT ==========
     if (showNeoAiInChat) {
         var neoAiInput by remember { mutableStateOf("") }
@@ -2388,6 +2658,7 @@ fun ChatRoomScreen(
 @Composable
 fun AttachmentMenu(bgColor: Color, textColor: Color, onAction: (String) -> Unit) {
     val items = listOf(
+        Pair("Imprimir", Icons.Filled.Print) to Color(0xFF00C853),
         Pair("Foto a PDF", Icons.Filled.PictureAsPdf) to Color(0xFFE11D48),
         Pair("Documento", Icons.AutoMirrored.Filled.InsertDriveFile) to Color(0xFF7E57C2),
         Pair("Tomar Foto", Icons.Filled.CameraAlt) to Color(0xFFE91E63),
@@ -3049,6 +3320,30 @@ fun MessageContent(
                             if (isPlayingThis) "▶ Reproduciendo..." else "Duración: 0:${duration.padStart(2, '0')}",
                             color = Color(0xFF00FF7F),
                             fontSize = 11.sp
+                        )
+                    }
+                    var currentSpeed by remember { mutableStateOf(NeoVoiceNoteManager.getCurrentSpeed()) }
+                    Surface(
+                        color = Color(0xFF0F172A),
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, Color(0xFF00FF7F).copy(alpha = 0.5f)),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable {
+                                currentSpeed = NeoVoiceNoteManager.cycleSpeed()
+                            }
+                    ) {
+                        val speedLabel = when {
+                            currentSpeed >= 1.9f -> "2x"
+                            currentSpeed >= 1.4f -> "1.5x"
+                            else -> "1x"
+                        }
+                        Text(
+                            text = speedLabel,
+                            color = Color(0xFF00FF7F),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
                     }
                 }

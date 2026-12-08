@@ -126,8 +126,79 @@ fun LoginView(
     var boundDeviceModel by remember { mutableStateOf<String?>(null) }
     var savedSecurityPin by remember { mutableStateOf<String?>(null) }
     var isDifferentDevice by remember { mutableStateOf(false) }
+    var isCheckingName by remember { mutableStateOf(false) }
+    var securityErrorMsg by remember { mutableStateOf<String?>(null) }
 
     val context = androidx.compose.ui.platform.LocalContext.current
+
+    fun normalizeUniqueName(raw: String): String {
+        val normalized = java.text.Normalizer.normalize(raw.trim().lowercase(), java.text.Normalizer.Form.NFD)
+            .replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
+            .replace(Regex("[^a-z0-9 ]"), "")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+        return normalized.replace(" ", "_")
+    }
+
+    fun isFakeOrSequentialPhone(digits: String): Boolean {
+        if (digits.length != 10) return true
+        if (digits.all { it == digits[0] }) return true
+        val blockedSeqs = setOf("1234567890", "0123456789", "0987654321", "9876543210", "1122334455", "1234512345")
+        return digits in blockedSeqs
+    }
+
+    fun verifyUniqueNameAndProceed(rawName: String, cleanPhone: String, finalPin: String) {
+        val trimmed = rawName.trim()
+        val normKey = normalizeUniqueName(trimmed)
+        if (trimmed.length < 3 || normKey.length < 3) {
+            securityErrorMsg = "Ingresa tu nombre real (mínimo 3 letras válidas)."
+            android.widget.Toast.makeText(context, securityErrorMsg, android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
+        isCheckingName = true
+        securityErrorMsg = null
+        try {
+            val db = com.google.firebase.database.FirebaseDatabase.getInstance(NetworkConfig.FIREBASE_DATABASE_URL)
+            // 1. Verificar en índice de nombres registrados + catálogo de usuarios (anti-duplicados y anti-suplantación)
+            db.getReference("users").addListenerForSingleValueEvent(object : com.google.firebase.database.ValueEventListener {
+                override fun onDataChange(allSnap: com.google.firebase.database.DataSnapshot) {
+                    var duplicateOwnerPhone: String? = null
+                    for (uSnap in allSnap.children) {
+                        val uPhone = NeoUtils.sanitizeId(uSnap.key ?: uSnap.child("id").getValue(String::class.java) ?: "")
+                        if (uPhone.isEmpty() || uPhone == cleanPhone) continue
+                        val uName = uSnap.child("name").getValue(String::class.java) ?: ""
+                        if (uName.isNotBlank() && normalizeUniqueName(uName) == normKey) {
+                            duplicateOwnerPhone = uPhone
+                            break
+                        }
+                    }
+                    if (duplicateOwnerPhone != null) {
+                        isCheckingName = false
+                        securityErrorMsg = "🚫 El nombre '$trimmed' ya pertenece a otro usuario registrado. Para evitar engaños o suplantación, escribe un nombre único (ej. agrega tu apellido)."
+                        android.widget.Toast.makeText(context, securityErrorMsg, android.widget.Toast.LENGTH_LONG).show()
+                    } else {
+                        // Reservar índice de nombre único y completar inicio de sesión
+                        try {
+                            db.getReference("usernames_registry").child(normKey).setValue(
+                                mapOf("phone" to cleanPhone, "name" to trimmed, "updatedAt" to System.currentTimeMillis())
+                            )
+                        } catch (_: Exception) {}
+                        isCheckingName = false
+                        onLogin(trimmed, cleanPhone, finalPin)
+                    }
+                }
+                override fun onCancelled(error: com.google.firebase.database.DatabaseError) {
+                    isCheckingName = false
+                    securityErrorMsg = "⚠️ No se pudo verificar tu identidad en la red. Verifica tu conexión a internet e intenta de nuevo."
+                    android.widget.Toast.makeText(context, securityErrorMsg, android.widget.Toast.LENGTH_LONG).show()
+                }
+            })
+        } catch (_: Exception) {
+            isCheckingName = false
+            securityErrorMsg = "⚠️ Error de conexión al validar nombre único. Intenta de nuevo."
+        }
+    }
+
     val currentDeviceId = remember {
         try {
             android.provider.Settings.Secure.getString(context.contentResolver, android.provider.Settings.Secure.ANDROID_ID) ?: ""
@@ -153,10 +224,18 @@ fun LoginView(
         
         Spacer(Modifier.height(32.dp))
         
-        if (isLoading || isCheckingPhone) {
+        if (isLoading || isCheckingPhone || isCheckingName) {
             CircularProgressIndicator(color = NeoTheme.Green)
             Spacer(Modifier.height(16.dp))
-            Text(if (isCheckingPhone) "Verificando hardware e identidad en red..." else "Estableciendo enlace seguro...", color = Color.Gray, fontSize = 12.sp)
+            Text(
+                when {
+                    isCheckingName -> "Validando que el nombre no esté duplicado..."
+                    isCheckingPhone -> "Verificando hardware e identidad en red..."
+                    else -> "Estableciendo enlace seguro..."
+                },
+                color = Color.Gray,
+                fontSize = 12.sp
+            )
         } else {
             if (step == 1) {
                 Surface(
@@ -198,7 +277,8 @@ fun LoginView(
                 Button(
                     onClick = {
                         val clean = NeoUtils.sanitizeId(phone)
-                        if (clean.length == 10) {
+                        securityErrorMsg = null
+                        if (clean.length == 10 && !isFakeOrSequentialPhone(clean)) {
                             isCheckingPhone = true
                             try {
                                 val db = com.google.firebase.database.FirebaseDatabase.getInstance(NetworkConfig.FIREBASE_DATABASE_URL)
@@ -213,7 +293,7 @@ fun LoginView(
                                         registeredOwnerName = existing
                                         boundDeviceId = devId
                                         boundDeviceModel = devMod
-                                        savedSecurityPin = secPin
+                                        savedSecurityPin = secPin?.takeIf { it.length == 6 }
                                         if (!existing.isNullOrBlank()) {
                                             name = existing
                                         }
@@ -224,15 +304,17 @@ fun LoginView(
                                     }
                                     override fun onCancelled(error: com.google.firebase.database.DatabaseError) {
                                         isCheckingPhone = false
-                                        step = 2
+                                        securityErrorMsg = "⚠️ Se requiere conexión a internet para validar que el número no esté duplicado."
+                                        android.widget.Toast.makeText(context, securityErrorMsg, android.widget.Toast.LENGTH_LONG).show()
                                     }
                                 })
                             } catch (_: Exception) {
                                 isCheckingPhone = false
-                                step = 2
+                                securityErrorMsg = "⚠️ Error verificando número. Verifica tu conexión a internet."
+                                android.widget.Toast.makeText(context, securityErrorMsg, android.widget.Toast.LENGTH_LONG).show()
                             }
                         } else {
-                            android.widget.Toast.makeText(context, "El número debe tener exactamente 10 dígitos (ej: 9612765041)", android.widget.Toast.LENGTH_LONG).show()
+                            android.widget.Toast.makeText(context, "Ingresa un número real válido de 10 dígitos (ej: 9612765041)", android.widget.Toast.LENGTH_LONG).show()
                         }
                     }, 
                     Modifier.fillMaxWidth().padding(top = 16.dp).height(56.dp),
@@ -287,17 +369,23 @@ fun LoginView(
 
                     Button(
                         onClick = {
+                            if (savedSecurityPin.isNullOrBlank()) {
+                                securityErrorMsg = "🚫 ACCESO BLOQUEADO: Este número pertenece a otro teléfono físico (${boundDeviceModel ?: "equipo original"}) y no tiene PIN de transferencia habilitado. Por seguridad anti-robo y anti-extorsión, solo puede abrirse en su teléfono original."
+                                android.widget.Toast.makeText(context, securityErrorMsg, android.widget.Toast.LENGTH_LONG).show()
+                                return@Button
+                            }
                             if (pin.length != 6) {
                                 android.widget.Toast.makeText(context, "Ingresa el PIN de 6 dígitos completo.", android.widget.Toast.LENGTH_SHORT).show()
                                 return@Button
                             }
-                            if (savedSecurityPin != null && pin != savedSecurityPin) {
-                                android.widget.Toast.makeText(context, "❌ PIN INCORRECTO. Acceso denegado: Este número pertenece a otro teléfono físico.", android.widget.Toast.LENGTH_LONG).show()
+                            if (pin != savedSecurityPin) {
+                                securityErrorMsg = "❌ PIN INCORRECTO. Acceso denegado: Este número pertenece a otro teléfono físico."
+                                android.widget.Toast.makeText(context, securityErrorMsg, android.widget.Toast.LENGTH_LONG).show()
                                 return@Button
                             }
                             android.widget.Toast.makeText(context, "✅ PIN verificado. Vinculando número a este nuevo teléfono físico...", android.widget.Toast.LENGTH_SHORT).show()
                             val clean = NeoUtils.sanitizeId(phone)
-                            onLogin(if (name.isNotBlank()) name.trim() else (registeredOwnerName ?: "Usuario Neo"), clean, pin)
+                            onLogin(registeredOwnerName?.takeIf { it.isNotBlank() } ?: name.trim().ifBlank { "Usuario Neo" }, clean, pin)
                         },
                         Modifier.fillMaxWidth().padding(top = 16.dp).height(56.dp),
                         shape = RoundedCornerShape(12.dp),
@@ -365,13 +453,13 @@ fun LoginView(
                         )
                     } else {
                         Spacer(Modifier.height(8.dp))
-                        Text("🔒 Si deseas proteger tu cuenta con PIN, créalo aquí (Opcional):", color = Color.LightGray, fontSize = 11.sp)
+                        Text("🔒 Crea tu PIN obligatorio de 6 dígitos para proteger tu número contra robo o suplantación:", color = Color(0xFFFFD60A), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.height(4.dp))
                         OutlinedTextField(
                             value = pin,
                             onValueChange = { if (it.length <= 6 && it.all { c -> c.isDigit() }) pin = it },
-                            label = { Text("PIN de Seguridad (Opcional)") },
-                            placeholder = { Text("Opcional (déjalo vacío si no deseas PIN)", color = Color.Gray) },
+                            label = { Text("Crear PIN de Seguridad (6 dígitos obligatorio)") },
+                            placeholder = { Text("Ej: 6 dígitos secretos", color = Color.Gray) },
                             modifier = Modifier.fillMaxWidth(),
                             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.NumberPassword),
                             visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
@@ -388,10 +476,15 @@ fun LoginView(
                         )
                     }
 
+                    if (!securityErrorMsg.isNullOrBlank()) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(securityErrorMsg!!, color = Color(0xFFFF453A), fontSize = 12.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                    }
+
                     Button(
                         onClick = {
-                            if (name.isBlank()) {
-                                android.widget.Toast.makeText(context, "El nombre no puede estar vacío.", android.widget.Toast.LENGTH_SHORT).show()
+                            if (name.trim().length < 3) {
+                                android.widget.Toast.makeText(context, "El nombre debe tener al menos 3 letras.", android.widget.Toast.LENGTH_SHORT).show()
                                 return@Button
                             }
                             if (savedSecurityPin != null) {
@@ -404,13 +497,13 @@ fun LoginView(
                                     return@Button
                                 }
                             } else {
-                                if (pin.isNotEmpty() && pin.length != 6) {
-                                    android.widget.Toast.makeText(context, "El PIN debe tener exactamente 6 dígitos.", android.widget.Toast.LENGTH_SHORT).show()
+                                if (pin.length != 6) {
+                                    android.widget.Toast.makeText(context, "Por seguridad anti-extorsión, crea un PIN de 6 dígitos.", android.widget.Toast.LENGTH_LONG).show()
                                     return@Button
                                 }
                             }
                             val clean = NeoUtils.sanitizeId(phone)
-                            onLogin(name.trim(), clean, pin)
+                            verifyUniqueNameAndProceed(name.trim(), clean, pin)
                         },
                         Modifier.fillMaxWidth().padding(top = 16.dp).height(56.dp),
                         shape = RoundedCornerShape(12.dp),
@@ -456,13 +549,13 @@ fun LoginView(
 
                     Spacer(Modifier.height(8.dp))
 
-                    Text("🔒 Si deseas proteger tu cuenta, puedes crear un PIN (Opcional):", color = Color.LightGray, fontSize = 11.sp)
+                    Text("🔒 Crea un PIN obligatorio de 6 dígitos (evita que otros roben tu número o te suplanten):", color = Color(0xFFFFD60A), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(4.dp))
                     OutlinedTextField(
                         value = pin,
                         onValueChange = { if (it.length <= 6 && it.all { c -> c.isDigit() }) pin = it },
-                        label = { Text("PIN de Seguridad (Opcional - 6 dígitos)") },
-                        placeholder = { Text("Opcional (déjalo vacío si no deseas PIN)", color = Color.Gray) },
+                        label = { Text("PIN de Seguridad (6 dígitos obligatorio)") },
+                        placeholder = { Text("Ej: 6 dígitos secretos", color = Color.Gray) },
                         modifier = Modifier.fillMaxWidth(),
                         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.NumberPassword),
                         visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
@@ -478,47 +571,48 @@ fun LoginView(
                         singleLine = true
                     )
 
-                    if (pin.isNotBlank()) {
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = confirmPin,
+                        onValueChange = { if (it.length <= 6 && it.all { c -> c.isDigit() }) confirmPin = it },
+                        label = { Text("Confirmar PIN de Seguridad (6 dígitos)") },
+                        placeholder = { Text("Repite tu PIN de 6 dígitos", color = Color.Gray) },
+                        modifier = Modifier.fillMaxWidth(),
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.NumberPassword),
+                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedLabelColor = NeoTheme.Green,
+                            unfocusedLabelColor = Color.Gray,
+                            focusedBorderColor = NeoTheme.Green,
+                            unfocusedBorderColor = Color.DarkGray,
+                            focusedTextColor = Color.White,
+                            unfocusedTextColor = Color.White
+                        ),
+                        singleLine = true
+                    )
+
+                    if (!securityErrorMsg.isNullOrBlank()) {
                         Spacer(Modifier.height(8.dp))
-                        OutlinedTextField(
-                            value = confirmPin,
-                            onValueChange = { if (it.length <= 6 && it.all { c -> c.isDigit() }) confirmPin = it },
-                            label = { Text("Confirmar PIN de Seguridad") },
-                            placeholder = { Text("••••••", color = Color.Gray) },
-                            modifier = Modifier.fillMaxWidth(),
-                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.NumberPassword),
-                            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedLabelColor = NeoTheme.Green,
-                                unfocusedLabelColor = Color.Gray,
-                                focusedBorderColor = NeoTheme.Green,
-                                unfocusedBorderColor = Color.DarkGray,
-                                focusedTextColor = Color.White,
-                                unfocusedTextColor = Color.White
-                            ),
-                            singleLine = true
-                        )
+                        Text(securityErrorMsg!!, color = Color(0xFFFF453A), fontSize = 12.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                     }
 
                     Button(
                         onClick = {
-                            if (name.isBlank()) {
-                                android.widget.Toast.makeText(context, "Ingresa tu nombre completo.", android.widget.Toast.LENGTH_SHORT).show()
+                            if (name.trim().length < 3) {
+                                android.widget.Toast.makeText(context, "Ingresa tu nombre completo real (mínimo 3 letras).", android.widget.Toast.LENGTH_SHORT).show()
                                 return@Button
                             }
-                            if (pin.isNotBlank()) {
-                                if (pin.length != 6) {
-                                    android.widget.Toast.makeText(context, "Si deseas configurar un PIN, debe tener 6 dígitos (o déjalo vacío).", android.widget.Toast.LENGTH_SHORT).show()
-                                    return@Button
-                                }
-                                if (confirmPin.isNotBlank() && pin != confirmPin) {
-                                    android.widget.Toast.makeText(context, "Los PIN ingresados no coinciden.", android.widget.Toast.LENGTH_SHORT).show()
-                                    return@Button
-                                }
+                            if (pin.length != 6) {
+                                android.widget.Toast.makeText(context, "El PIN de seguridad obligatorio debe tener exactamente 6 dígitos.", android.widget.Toast.LENGTH_LONG).show()
+                                return@Button
+                            }
+                            if (pin != confirmPin) {
+                                android.widget.Toast.makeText(context, "Los PIN ingresados no coinciden.", android.widget.Toast.LENGTH_SHORT).show()
+                                return@Button
                             }
                             val clean = NeoUtils.sanitizeId(phone)
-                            onLogin(name.trim(), clean, pin)
+                            verifyUniqueNameAndProceed(name.trim(), clean, pin)
                         },
                         Modifier.fillMaxWidth().padding(top = 16.dp).height(56.dp),
                         shape = RoundedCornerShape(12.dp),
