@@ -4609,11 +4609,13 @@
 
         function sendPastedImage() {
             if (!pendingPastedImageB64 || !currentChatId) return;
+            const imgToSend = pendingPastedImageB64;
             const caption = document.getElementById('pastedImageCaption').value.trim();
-            const textToSend = caption ? ('[Media] ' + pendingPastedImageB64 + '\n' + caption) : ('[Media] ' + pendingPastedImageB64);
-            const approxKb = Math.round((pendingPastedImageB64.length * 0.75) / 1024);
-            dispatchMessageObject(textToSend);
+            // Limpiar estado ANTES de enviar para impedir doble envío por Enter + Clic
             cancelPastedImage();
+            const textToSend = caption ? ('[Media] ' + imgToSend + '\n' + caption) : ('[Media] ' + imgToSend);
+            const approxKb = Math.round((imgToSend.length * 0.75) / 1024);
+            dispatchMessageObject(textToSend);
             showToast('🖼️ Imagen enviada con éxito (~' + approxKb + ' KB)');
         }
 
@@ -4891,27 +4893,25 @@
             }
         }
 
-        // INICIALIZACIÓN DE LA APLICACIÓN
+        // INICIALIZACIÓN IDEMPOTENTE DE LA APLICACIÓN (CERO LISTENERS DUPLICADOS EN PC)
+        let _neoInitializedPhone10 = '';
+        let _neoPresenceIntervalId = null;
+        let _neoVisibilityBound = false;
+
         function initApp() {
-        // CONEXIÓN Y DESCONEXIÓN AUTOMÁTICA EN PC
-        db.ref('.info/connected').on('value', snap => {
-            if (snap.val() === true && myPhone) {
-                const uRef = db.ref(`users/${myPhone}`);
-                uRef.update({ online: true, status: 'Conectado', lastSeen: firebase.database.ServerValue.TIMESTAMP });
-                uRef.child('online').onDisconnect().set(false);
-                uRef.child('status').onDisconnect().set('Desconectado');
-                uRef.child('lastSeen').onDisconnect().set(firebase.database.ServerValue.TIMESTAMP);
+            if (!_neoVisibilityBound) {
+                _neoVisibilityBound = true;
+                document.addEventListener('visibilitychange', () => {
+                    const p10 = String(myPhone || '').replace(/\D/g, '').slice(-10);
+                    if (!p10) return;
+                    const uRef = db.ref(`users/${p10}`);
+                    if (document.visibilityState === 'visible') {
+                        uRef.update({ online: true, status: 'Conectado', lastSeen: Date.now() });
+                    } else {
+                        uRef.update({ online: false, status: 'Desconectado', lastSeen: Date.now() });
+                    }
+                });
             }
-        });
-        document.addEventListener('visibilitychange', () => {
-            if (!myPhone) return;
-            const uRef = db.ref(`users/${myPhone}`);
-            if (document.visibilityState === 'visible') {
-                uRef.update({ online: true, status: 'Conectado', lastSeen: Date.now() });
-            } else {
-                uRef.update({ online: false, status: 'Desconectado', lastSeen: Date.now() });
-            }
-        });
 
             const savedTheme = localStorage.getItem('neo_theme') || 'default';
             setAppTheme(savedTheme, false);
@@ -4935,16 +4935,25 @@
 
             document.getElementById('loginModal').style.display = 'none';
 
+            const myClean10Init = String(myPhone || '').replace(/\D/g, '').slice(-10);
+            if (_neoInitializedPhone10 === myClean10Init && myClean10Init.length === 10) {
+                // Ya inicializado para este usuario: evitar duplicar listeners de envío/recepción
+                renderChatsList();
+                renderContactsList();
+                return;
+            }
+            _neoInitializedPhone10 = myClean10Init;
+
             // 1. Sincronizar perfil propio
             syncMyProfileFromFirebase();
 
             // 2. Escuchar lista de bloqueados
             listenToBlockedUsers();
 
-            // 3. Escuchar usuarios de la red + mantener presencia propia en vivo
-            const myClean10Init = String(myPhone || '').replace(/\D/g, '').slice(-10);
+            // 3. Escuchar usuarios de la red + mantener presencia propia en vivo (1 solo listener)
             if (myClean10Init) {
                 const myPresenceRef = db.ref(`users/${myClean10Init}`);
+                db.ref('.info/connected').off();
                 db.ref('.info/connected').on('value', cSnap => {
                     if (cSnap.val() === true) {
                         myPresenceRef.update({ online: true, status: 'Conectado', lastSeen: firebase.database.ServerValue.TIMESTAMP });
@@ -4953,11 +4962,13 @@
                         myPresenceRef.child('lastSeen').onDisconnect().set(firebase.database.ServerValue.TIMESTAMP);
                     }
                 });
-                setInterval(() => {
+                if (_neoPresenceIntervalId) clearInterval(_neoPresenceIntervalId);
+                _neoPresenceIntervalId = setInterval(() => {
                     myPresenceRef.update({ online: true, lastSeen: firebase.database.ServerValue.TIMESTAMP });
                 }, 60000);
             }
 
+            db.ref('users').off();
             db.ref('users').on('value', (snap) => {
                 usersMap = snap.val() || {};
                 if (window.currentActiveContactPhone) {
@@ -4971,8 +4982,10 @@
             // 4. Escuchar contactos
             listenToUserContacts();
 
-            // 5. Escuchar chats
-            listenToUserChats();
+            // 5. Esperar a que IndexedDB hidrate todo el historial permanente antes de enlazar los chats
+            neoMsgReady.then(() => {
+                listenToUserChats();
+            });
 
             // 6. Escuchar estados de 24 horas
             listenToStatuses();
@@ -5674,10 +5687,29 @@
         // ESCUCHAR CHATS ACTIVOS (MODO ULTRA-LIGERO: CERO DESCARGA MASIVA DE FIREBASE + RESPALDO LOCAL)
         const watchedChatIdsWeb = new Set();
 
-        // ALMACEN LOCAL EN INDEXEDDB (cientos de MB): ya no se pierden fotos ni mensajes por el limite de 5 MB de localStorage
+        // ALMACEN LOCAL PERMANENTE EN INDEXEDDB + ESPEJO DE SEGURIDAD:
+        // Los mensajes leídos y enviados NUNCA se borran solos (ni al pasar 1 día ni al recargar). Solo cuando el usuario los elimina.
         const neoMsgCache = {};
         let neoMsgIdb = null;
+        let neoMsgIdbLoaded = false;
+
+        function getLocallyDeletedIdsWeb(chatId) {
+            try {
+                return new Set(JSON.parse(localStorage.getItem('neo_web_del_ids_' + chatId) || '[]'));
+            } catch (_) { return new Set(); }
+        }
+
+        function markLocallyDeletedIdWeb(chatId, msgId) {
+            if (!chatId || !msgId) return;
+            try {
+                const s = getLocallyDeletedIdsWeb(chatId);
+                s.add(msgId);
+                localStorage.setItem('neo_web_del_ids_' + chatId, JSON.stringify(Array.from(s).slice(-2000)));
+            } catch (_) {}
+        }
+
         const neoMsgReady = new Promise(resolve => {
+            const finish = () => { neoMsgIdbLoaded = true; resolve(); };
             try {
                 const req = indexedDB.open('neo_web_msgs', 1);
                 req.onupgradeneeded = () => req.result.createObjectStore('msgs');
@@ -5688,42 +5720,75 @@
                         cur.onsuccess = () => {
                             const c = cur.result;
                             if (c) {
-                                neoMsgCache[c.key] = Object.assign({}, c.value || {}, neoMsgCache[c.key] || {});
+                                const delSet = getLocallyDeletedIdsWeb(c.key);
+                                const merged = Object.assign({}, c.value || {}, neoMsgCache[c.key] || {});
+                                delSet.forEach(did => { delete merged[did]; });
+                                neoMsgCache[c.key] = merged;
                                 c.continue();
                             } else {
-                                resolve();
+                                finish();
                             }
                         };
-                        cur.onerror = () => resolve();
-                    } catch (_) { resolve(); }
+                        cur.onerror = () => finish();
+                    } catch (_) { finish(); }
                 };
-                req.onerror = () => resolve();
-            } catch (_) { resolve(); }
+                req.onerror = () => finish();
+            } catch (_) { finish(); }
         });
 
         function getLocalChatMessages(chatId) {
-            if (neoMsgCache[chatId]) return Object.assign({}, neoMsgCache[chatId]);
+            const delSet = getLocallyDeletedIdsWeb(chatId);
+            const result = {};
             try {
-                const raw = localStorage.getItem('neo_web_msgs_' + chatId);
-                if (raw) {
-                    const m = JSON.parse(raw);
-                    neoMsgCache[chatId] = m;
-                    return Object.assign({}, m);
+                const rawBak = localStorage.getItem('neo_web_msgs_bak_' + chatId) || localStorage.getItem('neo_web_msgs_' + chatId);
+                if (rawBak) {
+                    const parsed = JSON.parse(rawBak) || {};
+                    Object.keys(parsed).forEach(k => { if (!delSet.has(k) && parsed[k]) result[k] = parsed[k]; });
                 }
             } catch (_) {}
-            return {};
+            if (neoMsgCache[chatId]) {
+                Object.keys(neoMsgCache[chatId]).forEach(k => {
+                    if (!delSet.has(k) && neoMsgCache[chatId][k]) result[k] = neoMsgCache[chatId][k];
+                });
+            }
+            neoMsgCache[chatId] = Object.assign({}, result);
+            return Object.assign({}, result);
         }
 
-        function saveLocalChatMessages(chatId, msgsMap) {
+        function saveLocalChatMessages(chatId, msgsMap, replaceExact) {
+            if (!chatId) return;
             try {
-                const entries = Object.values(msgsMap).filter(m => m && m.id).sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0)).slice(-5000);
-                const pruned = {};
-                entries.forEach(m => { pruned[m.id] = m; });
-                neoMsgCache[chatId] = pruned;
+                const delSet = getLocallyDeletedIdsWeb(chatId);
+                // Fusión NO destructiva: jamás sobrescribe mensajes antiguos de IndexedDB salvo borrado explícito del usuario
+                const base = replaceExact ? {} : (neoMsgCache[chatId] || {});
+                const combined = Object.assign({}, base, msgsMap || {});
+                const entries = Object.values(combined)
+                    .filter(m => m && m.id && !delSet.has(m.id) && (m.text || m.timestamp))
+                    .sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0))
+                    .slice(-50000);
+                const finalMap = {};
+                entries.forEach(m => { finalMap[m.id] = m; });
+                neoMsgCache[chatId] = finalMap;
+
                 neoMsgReady.then(() => {
-                    try { if (neoMsgIdb) neoMsgIdb.transaction('msgs', 'readwrite').objectStore('msgs').put(pruned, chatId); } catch (_) {}
+                    try {
+                        // Re-fusionar con lo que haya cargado IndexedDB si replaceExact es falso
+                        const latest = replaceExact ? finalMap : Object.assign({}, neoMsgCache[chatId] || {}, finalMap);
+                        delSet.forEach(did => { delete latest[did]; });
+                        neoMsgCache[chatId] = latest;
+                        if (neoMsgIdb) {
+                            neoMsgIdb.transaction('msgs', 'readwrite').objectStore('msgs').put(latest, chatId);
+                        }
+                    } catch (_) {}
                 });
-                try { localStorage.removeItem('neo_web_msgs_' + chatId); } catch (_) {}
+
+                // Espejo secundario ligero en localStorage (últimos 150 mensajes de texto/ligeros) para resistencia total
+                try {
+                    const lightBak = {};
+                    entries.filter(m => String(m.text || '').length < 4000).slice(-150).forEach(m => { lightBak[m.id] = m; });
+                    localStorage.setItem('neo_web_msgs_bak_' + chatId, JSON.stringify(lightBak));
+                    localStorage.removeItem('neo_web_msgs_' + chatId);
+                } catch (_) {}
             } catch (_) {}
         }
 
@@ -5732,7 +5797,10 @@
             neoMsgReady.then(() => {
                 try { if (neoMsgIdb) neoMsgIdb.transaction('msgs', 'readwrite').objectStore('msgs').delete(chatId); } catch (_) {}
             });
-            try { localStorage.removeItem('neo_web_msgs_' + chatId); } catch (_) {}
+            try {
+                localStorage.removeItem('neo_web_msgs_' + chatId);
+                localStorage.removeItem('neo_web_msgs_bak_' + chatId);
+            } catch (_) {}
         }
 
         function saveLocalConversationsWeb() {
@@ -5799,12 +5867,14 @@
                 });
             }
 
-            // Escuchar únicamente el último mensaje (.limitToLast(1)) para no descargar nunca todo el árbol
+            // Escuchar únicamente el último mensaje (.limitToLast(1)) para vista previa, conservando siempre el historial local completo
             db.ref(`chats/${cId}/messages`).limitToLast(1).on('value', snap => {
                 const val = snap.val();
                 if (!val) return;
-                const lastM = Object.values(val)[0];
-                if (!lastM) return;
+                const key0 = Object.keys(val)[0];
+                const lastM = val[key0];
+                if (!lastM || (!lastM.text && !lastM.senderId && !lastM.timestamp)) return;
+                if (!lastM.id) lastM.id = key0;
 
                 // Guardar en el respaldo local de la PC
                 const mapNow = getLocalChatMessages(cId);
@@ -5896,6 +5966,7 @@
             });
 
             // 3.5 SINCRONIZACION CELULAR -> PC: mensajes enviados desde mi celular (otro dispositivo de MI cuenta)
+            db.ref(`sync/${myCleanPhone}`).off();
             db.ref(`sync/${myCleanPhone}`).on('child_added', snap => {
                 const v = snap.val();
                 if (!v || !v.msg || !v.chatId) { snap.ref.remove(); return; }
@@ -5934,6 +6005,7 @@
             });
 
             // 4. Escuchar avisos ligeros entrantes en inbox/{myCleanPhone} (< 200 bytes)
+            db.ref(`inbox/${myCleanPhone}`).off();
             db.ref(`inbox/${myCleanPhone}`).on('child_added', snap => {
                 const notice = snap.val();
                 if (!notice) return;
@@ -6542,29 +6614,39 @@
             const messagesContainer = document.getElementById('messagesList');
             messagesContainer.innerHTML = '<div style="text-align:center; color:var(--text-secondary); font-size:12px; margin-top:20px;">Cargando mensajes...</div>';
 
-            messagesListener = db.ref(`chats/${currentChatId}/messages`).limitToLast(50);
-            messagesListener.on('value', snap => {
-                messagesContainer.innerHTML = '';
-                const cloudMsgs = snap.val() || {};
-                const localMsgs = getLocalChatMessages(currentChatId);
-                const mergedMap = Object.assign({}, localMsgs);
-                const myClean10 = String(myPhone || '').replace(/\D/g, '').slice(-10);
+            const activeSelectedChatId = currentChatId;
+            neoMsgReady.then(() => {
+                if (currentChatId !== activeSelectedChatId) return;
+                if (messagesListener) messagesListener.off();
+                messagesListener = db.ref(`chats/${currentChatId}/messages`).limitToLast(500);
+                messagesListener.on('value', snap => {
+                    messagesContainer.innerHTML = '';
+                    const cloudMsgs = snap.val() || {};
+                    const delSet = getLocallyDeletedIdsWeb(currentChatId);
+                    const localMsgs = getLocalChatMessages(currentChatId);
+                    const mergedMap = Object.assign({}, localMsgs);
+                    const myClean10 = String(myPhone || '').replace(/\D/g, '').slice(-10);
 
-                Object.keys(cloudMsgs).forEach(k => {
-                    const cm = cloudMsgs[k];
-                    if (cm) {
+                    Object.keys(cloudMsgs).forEach(k => {
+                        const cm = cloudMsgs[k];
+                        if (!cm || typeof cm !== 'object') return;
+                        // Ignorar y limpiar subnodos corruptos sin texto ni remitente ni timestamp
+                        if (!cm.text && !cm.senderId && !cm.timestamp) {
+                            if (k && k !== 'messages') db.ref(`chats/${currentChatId}/messages/${k}`).remove().catch(() => {});
+                            return;
+                        }
                         const mid = cm.id || k;
                         cm.id = mid;
                         if (cm.deleted || cm.isDeletedForEveryone || cm.text === '[DELETED]') {
+                            markLocallyDeletedIdWeb(currentChatId, mid);
                             delete mergedMap[mid];
-                        } else {
+                        } else if (!delSet.has(mid)) {
                             mergedMap[mid] = cm;
                         }
-                        // Mensajes leídos y entregados permanecen para siempre (estilo WhatsApp)
-                    }
-                });
+                    });
 
-                saveLocalChatMessages(currentChatId, mergedMap);
+                    // Guardar permanentemente en IndexedDB + espejo local (leídos y enviados jamás expiran)
+                    saveLocalChatMessages(currentChatId, mergedMap, false);
 
                 
                 const list = Object.values(mergedMap).sort((a,b) => (a.timestamp||0) - (b.timestamp||0));
@@ -6601,14 +6683,19 @@
                         }
                     }
                     renderMessageBubble(m);
-                    // Marcar como leído
-                    const senderClean = (m.senderId || '').replace(/\D/g, '');
-                    if (senderClean !== myPhone && (!m.readBy || !m.readBy[myPhone])) {
-                        db.ref(`chats/${currentChatId}/messages/${m.id}/readBy/${myPhone}`).set(true);
+                    // Marcar como leído en local y en Firebase (únicamente si el mensaje existe en la nube para no crear nodos vacíos)
+                    const senderClean10 = String(m.senderId || '').replace(/\D/g, '').slice(-10);
+                    if (senderClean10 && senderClean10 !== myClean10 && (!m.readBy || (!m.readBy[myPhone] && !m.readBy[myClean10]))) {
+                        m.readBy = Object.assign({}, m.readBy || {}, { [myClean10]: true });
+                        if (cloudMsgs[m.id] && (cloudMsgs[m.id].text || cloudMsgs[m.id].timestamp)) {
+                            db.ref(`chats/${currentChatId}/messages/${m.id}/readBy/${myClean10}`).set(true);
+                        }
                     }
                 });
 
+                saveLocalChatMessages(currentChatId, mergedMap, false);
                 messagesContainer.scrollTop = messagesContainer.scrollHeight;
+                });
             });
 
             document.getElementById('messageInput').focus();
@@ -6639,10 +6726,11 @@
 
         function deleteMessageForMeWeb(msgId) {
             if (!currentChatId || !msgId) return;
-            // 1. Quitar del respaldo local de esta PC
+            // 1. Quitar explícitamente por decisión del usuario en esta PC
+            markLocallyDeletedIdWeb(currentChatId, msgId);
             const localMap = getLocalChatMessages(currentChatId);
             delete localMap[msgId];
-            saveLocalChatMessages(currentChatId, localMap);
+            saveLocalChatMessages(currentChatId, localMap, true);
 
             // 2. Si era un mensaje recibido que seguía en Firebase, limpiarlo también de Firebase
             db.ref(`chats/${currentChatId}/messages/${msgId}`).remove().catch(() => {});
@@ -6666,10 +6754,11 @@
             if (!currentChatId || !msgId) return;
             const opt = confirm("¿Eliminar este mensaje para todos?\n\n• Aceptar: Eliminar para todos\n• Cancelar: No eliminar");
             if (opt) {
-                // 1. Quitar del respaldo local de esta PC inmediatamente
+                // 1. Quitar explícitamente por decisión del usuario en esta PC
+                markLocallyDeletedIdWeb(currentChatId, msgId);
                 const localMap = getLocalChatMessages(currentChatId);
                 delete localMap[msgId];
-                saveLocalChatMessages(currentChatId, localMap);
+                saveLocalChatMessages(currentChatId, localMap, true);
 
                 // 2. Quitar burbuja de la pantalla al instante
                 const el = document.getElementById('msg_' + msgId);
@@ -7252,11 +7341,17 @@
             audio.currentTime = clickPos * audio.duration;
         }
 
-        // ENVIAR MENSAJE
-        function sendMessage() {
+        // ENVIAR MENSAJE CON CANDADO ANTI-DUPLICADOS EN PC
+        let _lastPcSendChat = '';
+        let _lastPcSendPayload = '';
+        let _lastPcSendTime = 0;
+        let _isSendingTextLock = false;
+
+        function sendMessage(directText) {
+            if (_isSendingTextLock) return;
             if (currentChatId) db.ref(`typing/${currentChatId}`).remove();
             const input = document.getElementById('messageInput');
-            const txt = input.value.trim();
+            const txt = (typeof directText === 'string' && directText.trim()) ? directText.trim() : (input ? input.value.trim() : '');
             if (!txt || !currentChatId) return;
 
             if (blockedUsers[currentRecipient]) {
@@ -7264,12 +7359,30 @@
                 return;
             }
 
-            input.value = '';
-            input.style.height = '42px';
-            dispatchMessageObject(txt);
+            _isSendingTextLock = true;
+            try {
+                if (input && typeof directText !== 'string') {
+                    input.value = '';
+                    input.style.height = '42px';
+                    handleMessageInputChange(input);
+                }
+                dispatchMessageObject(txt);
+            } finally {
+                setTimeout(() => { _isSendingTextLock = false; }, 180);
+            }
         }
 
         function dispatchMessageObject(textPayload) {
+            if (!currentChatId || !textPayload) return;
+            const nowMs = Date.now();
+            // Bloquear doble disparo accidental de teclado/clic (< 900 ms con idéntico contenido al mismo chat)
+            if (_lastPcSendChat === currentChatId && _lastPcSendPayload === textPayload && (nowMs - _lastPcSendTime) < 900) {
+                return;
+            }
+            _lastPcSendChat = currentChatId;
+            _lastPcSendPayload = textPayload;
+            _lastPcSendTime = nowMs;
+
             const newRef = db.ref(`chats/${currentChatId}/messages`).push();
             const msgId = newRef.key;
 
@@ -7313,24 +7426,24 @@
                 });
             }
 
-            // 2. Relay local hacia el destinatario (<1ms)
-            fetch('/send', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    to: currentRecipient,
-                    chatId: currentChatId,
-                    message: msgObj
-                })
-            }).catch(() => {});
+            // 2. Actualizar conversación local en esta PC al instante
+            upsertConversationWeb({
+                chatId: currentChatId,
+                recipientPhone: currentRecipient,
+                name: currentContactName || currentRecipient,
+                lastText: formatPreviewText(textPayload),
+                timestamp: msgObj.timestamp,
+                isGroup: String(currentChatId).startsWith('group_'),
+                isSelf: isSameSender(currentRecipient, myPhone)
+            });
 
-            // 3. Notificar inmediatamente a MI PROPIO CELULAR
-            if (currentRecipient !== myPhone) {
+            // 3. Relay local únicamente cuando corre conectado a nodo local
+            if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
                 fetch('/send', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
-                        to: myPhone,
+                        to: currentRecipient,
                         chatId: currentChatId,
                         message: msgObj
                     })
@@ -7748,6 +7861,7 @@
         function handleInputKey(e) {
             if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();
+                if (e.repeat || e.isComposing || e.keyCode === 229) return;
                 sendMessage();
             }
         }
@@ -8106,25 +8220,14 @@ function triggerForwardFromContext() {
                 if (!m || !m.id || m.deleted || m.isDeletedForEveryone || m.text === '[DELETED]') return;
                 count++;
                 setTimeout(() => {
-                    // 1. Enviar a tu celular vía sync node (Room SQLite)
+                    // 1. Sincronizar silenciosamente con TU propio celular vía sync node (SQLite Room)
                     db.ref(`sync/${myP10}/${m.id}`).set({
                         origin: 'pc',
                         chatId: currentChatId,
                         msg: m
                     });
-                    // 2. Restaurar en el chat de la nube si faltaba
-                    db.ref(`chats/${currentChatId}/messages/${m.id}`).set(m);
-                    // 3. Notificar inbox si es mensaje propio
-                    if (rec10 && rec10 !== myP10 && isSameSender(m.senderId, myPhone)) {
-                        db.ref(`inbox/${rec10}/${m.id}`).set({
-                            id: m.id,
-                            chatId: currentChatId,
-                            senderId: myPhone,
-                            senderName: myName,
-                            text: formatPreviewText(m.text || '').slice(0, 80),
-                            timestamp: m.timestamp || Date.now()
-                        });
-                    }
+                    // 2. Asegurar respaldo en el árbol del chat sin reenviar alertas inbox al destinatario
+                    db.ref(`chats/${currentChatId}/messages/${m.id}`).update(m);
                 }, idx * 100);
             });
             setTimeout(() => {

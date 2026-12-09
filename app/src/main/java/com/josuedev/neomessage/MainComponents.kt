@@ -964,8 +964,16 @@ fun ChatsListScreen(
                                 db.getReference("chats").child(chatId).child("messages").limitToLast(1)
                                     .addValueEventListener(object : com.google.firebase.database.ValueEventListener {
                                         override fun onDataChange(msgSnap: com.google.firebase.database.DataSnapshot) {
-                                            val lastMsgObj = msgSnap.children.firstOrNull()?.getValue(CloudMessage::class.java)
-                                            if (lastMsgObj != null && !NeoDeletedMessagesManager.isMessageHiddenForMe(context, chatId, lastMsgObj.id, lastMsgObj.timestamp)) {
+                                            val firstSnap = msgSnap.children.firstOrNull()
+                                            val rawMsgObj = firstSnap?.getValue(CloudMessage::class.java)
+                                            val lastMsgObj = if (rawMsgObj != null && rawMsgObj.id.isBlank()) {
+                                                rawMsgObj.copy(id = firstSnap.key ?: "")
+                                            } else rawMsgObj
+                                            if (lastMsgObj != null && lastMsgObj.id.isNotBlank() && (lastMsgObj.text.isNotBlank() || lastMsgObj.timestamp > 0L) && !NeoDeletedMessagesManager.isMessageHiddenForMe(context, chatId, lastMsgObj.id, lastMsgObj.timestamp)) {
+                                                // Guardar también en SQLite local para que nunca se pierda aunque el usuario no haya entrado al chat aún
+                                                kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
+                                                    try { dao?.insertMessage(lastMsgObj.toEntity(chatId)) } catch (_: Exception) {}
+                                                }
                                                 val cleanSender = NeoUtils.sanitizeId(lastMsgObj.senderId)
                                                 val cleanMe = NeoUtils.sanitizeId(myCleanId)
                                                 val peerSenderName = if (cleanSender.takeLast(10) != cleanMe.takeLast(10)) lastMsgObj.senderName else null
@@ -977,7 +985,8 @@ fun ChatsListScreen(
                                                         senderId = lastMsgObj.senderId,
                                                         myId = cleanMe,
                                                         incomingText = lastMsgObj.text,
-                                                        msgTimestamp = lastMsgObj.timestamp
+                                                        msgTimestamp = lastMsgObj.timestamp,
+                                                        msgId = lastMsgObj.id
                                                     )
                                                 }
                                                 val spLastRead = context.getSharedPreferences("NeoLastRead", Context.MODE_PRIVATE)

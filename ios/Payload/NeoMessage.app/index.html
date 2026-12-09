@@ -15,7 +15,9 @@
     <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
     
     <meta name="theme-color" content="#111B21">
-    <link rel="icon" type="image/png" sizes="64x64" href="favicon.png">
+    <link rel="icon" type="image/x-icon" href="favicon.ico">
+    <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
     <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 
     <!-- Firebase Compat SDK (Realtime Database Gratuita) -->
@@ -112,6 +114,11 @@
         }
 
         .dock-logo {
+            background-image: url('data:image/png;base64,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');
+            background-size: cover;
+            background-position: center;
+            border: 1.5px solid #00FF7F;
+            box-shadow: 0 0 10px rgba(0, 255, 127, 0.45);
             width: 38px;
             height: 38px;
             border-radius: 50%;
@@ -1940,7 +1947,7 @@
             </div>
 
             <div style="font-size: 11px; color: var(--neon-green); font-weight: bold; margin-bottom: 16px;">
-                ⚡ Enlace permanente y directo a la versión oficial v3.46
+                ⚡ Enlace permanente y directo a la versión oficial v3.49
             </div>
 
             <div style="display: flex; flex-direction: column; gap: 10px;">
@@ -1955,44 +1962,102 @@
         </div>
     </div>
 
-    <!-- 1. PANTALLA DE VINCULACIÓN SEGURA (QR ESTILO WHATSAPP WEB) -->
-    <div id="loginModal" class="modal-overlay" style="display: none;">
-        <div class="qr-card">
-            <div class="qr-instructions">
-                <h2>Vincular con tu Celular</h2>
-                <p style="font-size: 13px; color: var(--neon-green); font-weight: bold;">🔒 Cero Espionaje | Autorización Física</p>
-                <ol>
-                    <li>Abre <b>NeoMessage</b> en tu celular.</li>
-                    <li>Toca los tres puntos (<b>⋮</b>) arriba o ve a <b>Ajustes</b>.</li>
-                    <li>Selecciona <b>Dispositivos Vinculados</b>.</li>
-                    <li>Toca el botón verde <b>VINCULAR UN DISPOSITIVO</b> y apunta tu cámara hacia este código QR.</li>
-                </ol>
-                <div style="margin-top: 12px;">
-                    <button style="background: none; border: none; color: var(--neon-green); font-size: 13px; font-weight: bold; cursor: pointer; text-decoration: underline;" onclick="toggleManualCodeLogin()">¿Vincular con código de 6 dígitos?</button>
+    <!-- 1. PANTALLA DE VINCULACIÓN SEGURA (IPHONE / PC / NAVEGADOR WEB) -->
+    <div id="loginModal" class="modal-overlay" style="display: none; z-index: 99999;">
+        <div class="qr-card" style="flex-direction: column; max-width: 680px; width: 95%; padding: 22px; border-radius: 18px; box-sizing: border-box;">
+            <!-- PESTAÑAS DE VINCULACIÓN -->
+            <div style="display: flex; border-bottom: 2px solid rgba(255,255,255,0.1); width: 100%; margin-bottom: 18px;">
+                <button id="tabPhoneLoginBtn" onclick="switchLoginView('phone')" style="flex: 1; padding: 12px 6px; background: none; border: none; border-bottom: 3px solid var(--neon-green); color: var(--neon-green); font-weight: 800; cursor: pointer; font-size: 13px; display: flex; align-items: center; justify-content: center; gap: 6px;">
+                    📱 Iniciar con Celular (iPhone / Web)
+                </button>
+                <button id="tabSixDigitsBtn" onclick="switchLoginView('code')" style="flex: 1; padding: 12px 6px; background: none; border: none; border-bottom: 3px solid transparent; color: var(--text-secondary); font-weight: 800; cursor: pointer; font-size: 13px; display: flex; align-items: center; justify-content: center; gap: 6px;">
+                    🔢 Código de 6 Dígitos
+                </button>
+                <button id="tabQrLoginBtn" onclick="switchLoginView('qr')" style="flex: 1; padding: 12px 6px; background: none; border: none; border-bottom: 3px solid transparent; color: var(--text-secondary); font-weight: 800; cursor: pointer; font-size: 13px; display: flex; align-items: center; justify-content: center; gap: 6px;">
+                    📷 Escanear QR (PC)
+                </button>
+            </div>
+
+            <!-- VISTA 1: INICIO DIRECTO CON CELULAR (IDEAL PARA IPHONE Y NAVEGADOR) -->
+            <div id="loginViewPhone" style="display: flex; flex-direction: column; gap: 14px; width: 100%;">
+                <div style="text-align: center; margin-bottom: 4px;">
+                    <div style="font-size: 32px; margin-bottom: 4px;">🍎 📱 ⚡</div>
+                    <h3 style="color: #FFF; font-size: 18px; font-weight: 800; margin: 0 0 6px 0;">Acceso Instantáneo para iPhone y Navegador</h3>
+                    <p style="font-size: 12px; color: var(--text-secondary); margin: 0;">Ingresa tu número registrado para sincronizar tus mensajes al instante sin necesidad de escanear.</p>
                 </div>
 
-                <div id="manualCodeBox" style="display: none; margin-top: 14px; background: rgba(0,0,0,0.3); padding: 12px; border-radius: 8px;">
-                    <div style="font-size: 12px; color: var(--text-secondary); margin-bottom: 6px;">Ingresa el código de 6 dígitos de tu pantalla de Dispositivos Vinculados:</div>
-                    <div style="display: flex; gap: 8px;">
-                        <input type="tel" id="inputSixDigits" placeholder="482910" maxlength="6" style="flex: 1; background: var(--bg-sidebar); border: 1px solid var(--border); border-radius: 6px; padding: 8px; color: #FFF; font-size: 16px; font-weight: bold; text-align: center; letter-spacing: 4px;">
-                        <button class="btn-primary" style="width: auto; padding: 8px 16px; font-size: 12px;" onclick="verifySixDigitCode()">Vincular</button>
+                <div>
+                    <label style="font-size: 12px; color: var(--neon-green); font-weight: bold; display: block; margin-bottom: 4px;">Número de Celular (10 dígitos):</label>
+                    <input type="tel" id="directLoginPhone" placeholder="Ej: 9612765041" maxlength="10" style="width: 100%; background: #0F172A; border: 1.5px solid #334155; border-radius: 10px; padding: 12px; color: #FFF; font-size: 16px; font-weight: bold; letter-spacing: 1px; box-sizing: border-box;">
+                </div>
+
+                <div id="iosInstallHint" class="ios-install-hint">
+                    🍎 <b>¿Usas iPhone?</b> Toca el botón <b>Compartir (⬆️)</b> en Safari y elige <b>"Agregar a inicio"</b> para tener NeoMessage como app nativa en pantalla completa.
+                </div>
+
+                <div>
+                    <label style="font-size: 12px; color: #94A3B8; font-weight: 600; display: block; margin-bottom: 4px;">Tu Nombre Completo (Único, anti-suplantación):</label>
+                    <input type="text" id="directLoginName" placeholder="Ej: Josué Hernández" autocomplete="name" style="width: 100%; background: #0F172A; border: 1.5px solid #334155; border-radius: 10px; padding: 12px; color: #FFF; font-size: 16px; box-sizing: border-box;">
+                </div>
+
+                <div>
+                    <label style="font-size: 12px; color: #FACC15; font-weight: 700; display: block; margin-bottom: 4px;">🔒 PIN de Seguridad (6 dígitos obligatorio):</label>
+                    <input type="password" inputmode="numeric" id="directLoginPin" placeholder="••••••" maxlength="6" autocomplete="off" style="width: 100%; background: #0F172A; border: 1.5px solid #FACC15; border-radius: 10px; padding: 12px; color: #FFF; font-size: 18px; font-weight: bold; letter-spacing: 6px; text-align: center; box-sizing: border-box;">
+                    <div style="font-size: 11px; color: #94A3B8; margin-top: 4px;">Si ya tienes cuenta, usa tu PIN de 6 dígitos. Si eres nuevo, crea uno de 6 dígitos para proteger tu número.</div>
+                </div>
+
+                <div id="directLoginError" style="display: none; background: rgba(239, 68, 68, 0.15); border: 1px solid #EF4444; color: #FCA5A5; font-size: 12px; padding: 10px; border-radius: 8px; font-weight: bold; text-align: center;"></div>
+
+                <button id="btnDirectPhoneLogin" onclick="performDirectPhoneLogin()" style="width: 100%; background: var(--neon-green); color: #000; border: none; border-radius: 10px; padding: 14px; font-weight: 900; font-size: 14px; cursor: pointer; box-shadow: 0 4px 15px rgba(0,255,127,0.4); margin-top: 4px;">
+                    ⚡ CONECTAR Y SINCRONIZAR
+                </button>
+            </div>
+
+            <!-- VISTA 2: CÓDIGO DE 6 DÍGITOS -->
+            <div id="loginViewCode" style="display: none; flex-direction: column; gap: 14px; width: 100%;">
+                <div style="text-align: center; margin-bottom: 4px;">
+                    <div style="font-size: 32px; margin-bottom: 4px;">🔢 🔒</div>
+                    <h3 style="color: #FFF; font-size: 18px; font-weight: 800; margin: 0 0 6px 0;">Vincular con Código de 6 Dígitos</h3>
+                    <p style="font-size: 12px; color: var(--text-secondary); margin: 0;">En tu app NeoMessage en Android ve a <b>Ajustes > Dispositivos Vinculados</b> y toca <b>VINCULAR CON NÚMERO DE TELÉFONO</b> para ver tu código de 15 minutos.</p>
+                </div>
+
+                <div>
+                    <label style="font-size: 12px; color: var(--neon-green); font-weight: bold; display: block; margin-bottom: 6px;">Introduce el código de 6 dígitos:</label>
+                    <input type="tel" id="inputSixDigits" placeholder="482910" maxlength="6" style="width: 100%; background: #0F172A; border: 1.5px solid var(--neon-green); border-radius: 10px; padding: 14px; color: #00FF7F; font-size: 24px; font-weight: 900; text-align: center; letter-spacing: 8px; box-sizing: border-box;">
+                </div>
+
+                <div id="sixDigitError" style="display: none; background: rgba(239, 68, 68, 0.15); border: 1px solid #EF4444; color: #FCA5A5; font-size: 12px; padding: 10px; border-radius: 8px; font-weight: bold; text-align: center;"></div>
+
+                <button onclick="verifySixDigitCode()" style="width: 100%; background: var(--neon-green); color: #000; border: none; border-radius: 10px; padding: 14px; font-weight: 900; font-size: 14px; cursor: pointer; box-shadow: 0 4px 15px rgba(0,255,127,0.4);">
+                    🔐 VINCULAR DISPOSITIVO
+                </button>
+            </div>
+
+            <!-- VISTA 3: QR TRADICIONAL PARA PC -->
+            <div id="loginViewQr" style="display: none; flex-direction: row; gap: 24px; width: 100%; align-items: center; justify-content: center; flex-wrap: wrap;">
+                <div class="qr-instructions" style="flex: 1; min-width: 260px;">
+                    <h3 style="color:#FFF; font-size: 17px; margin: 0 0 8px 0;">Escanear desde Celular</h3>
+                    <p style="font-size: 12px; color: var(--neon-green); font-weight: bold; margin-bottom: 10px;">🔒 Vinculación física punto a punto</p>
+                    <ol style="font-size: 12px; color: #CBD5E1; padding-left: 18px; line-height: 1.6; margin: 0;">
+                        <li>Abre <b>NeoMessage</b> en tu celular Android.</li>
+                        <li>Toca los tres puntos (<b>⋮</b>) o <b>Ajustes</b>.</li>
+                        <li>Toca <b>Dispositivos Vinculados</b>.</li>
+                        <li>Toca <b>VINCULAR UN DISPOSITIVO</b> y apunta tu cámara hacia este código QR.</li>
+                    </ol>
+                </div>
+                <div class="qr-box" style="position: relative;">
+                    <img id="qrImage" src="" alt="Código QR de Vinculación" style="width: 220px; height: 220px; border-radius: 12px; display: block;">
+                    <div class="qr-reload-overlay" id="qrReloadOverlay" onclick="generateNewQRSession()">
+                        <span style="font-size: 32px; margin-bottom: 8px;">🔄</span>
+                        <span style="font-size: 12px; font-weight: bold;">Código expirado.<br>Clic para recargar</span>
                     </div>
                 </div>
             </div>
 
-            <div class="qr-box">
-                <img id="qrImage" src="" alt="Código QR de Vinculación">
-                <div class="qr-reload-overlay" id="qrReloadOverlay" onclick="generateNewQRSession()">
-                    <span style="font-size: 32px; margin-bottom: 8px;">🔄</span>
-                    <span style="font-size: 12px; font-weight: bold;">Código expirado.<br>Clic para recargar</span>
-                </div>
-                <div style="margin-top: 8px; font-size: 11px; color: #334155; font-weight: bold; text-align: center;">Escanea desde tu app NeoMessage</div>
-            </div>
-                <div style="margin-top: 14px; text-align: center;">
-                    <button onclick="openInstallAppModal()" style="background: rgba(0, 255, 127, 0.12); border: 1px solid var(--neon-green); color: var(--neon-green); padding: 8px 16px; border-radius: 8px; font-size: 12px; font-weight: bold; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
-                        📲 ¿Descargar la App para Celular? Escanea aquí
-                    </button>
-                </div>
+            <div style="margin-top: 14px; text-align: center; width: 100%;">
+                <button onclick="openInstallAppModal()" style="background: rgba(0, 255, 127, 0.08); border: 1px solid rgba(0, 255, 127, 0.3); color: var(--neon-green); padding: 8px 16px; border-radius: 8px; font-size: 12px; font-weight: bold; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
+                    📲 ¿Descargar la App Oficial para Celular? Clic aquí
+                </button>
             </div>
         </div>
     </div>
@@ -2362,7 +2427,7 @@
     <div class="desktop-app">
         <!-- 1. DOCK BAR LATERAL -->
         <div class="dock-bar">
-            <div class="dock-logo" title="NeoMessage Desktop">N</div>
+            <div class="dock-logo" title="NeoMessage Desktop" style="background-image: url('data:image/png;base64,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'); background-size: cover; background-position: center; border: 1.5px solid #00FF7F; box-shadow: 0 0 12px rgba(0, 255, 127, 0.45); font-size: 0;"></div>
             
             
             <button class="dock-btn active" id="dockBtnChats" onclick="switchSidebarTab('chats')" title="Chats">💬</button>
@@ -2385,6 +2450,7 @@
             <div class="sidebar-header">
                 <div class="sidebar-title" id="sidebarTitle">Chats</div>
                 <div class="header-actions" style="display: flex; align-items: center; gap: 6px;">
+                    <button class="icon-btn" onclick="testNotificationFromHeader()" id="notifBellHeaderBtn" title="Activar / Probar Notificaciones de Escritorio y Sonido en PC" style="color: #FACC15; font-size: 13px; font-weight: bold; background: rgba(250, 204, 21, 0.15); padding: 5px 10px; border-radius: 6px; border: 1px solid rgba(250, 204, 21, 0.35); cursor: pointer; display: flex; align-items: center; gap: 4px;">🔔 Notificaciones</button>
                     <button class="icon-btn" onclick="triggerPwaInstall()" id="pwaInstallHeaderBtn" title="Instalar App en Celular o PC" style="color: #38BDF8; font-size: 12px; font-weight: bold; background: rgba(56, 189, 248, 0.15); padding: 5px 10px; border-radius: 6px; border: 1px solid rgba(56, 189, 248, 0.35); cursor: pointer; display: flex; align-items: center; gap: 4px;">📲 Instalar App</button>
                     <button class="icon-btn" onclick="openCreateGroupModal()" title="Crear Nuevo Grupo Escolar o de Trabajo" style="color: #00FF7F; font-size: 12px; font-weight: bold; background: rgba(0, 255, 127, 0.15); padding: 5px 10px; border-radius: 6px; border: 1px solid rgba(0, 255, 127, 0.35); cursor: pointer; display: flex; align-items: center; gap: 4px;">👥 Nuevo Grupo</button>
                     <button class="icon-btn" onclick="openAddContactModal()" title="Nuevo Chat / Contacto">➕</button>
@@ -2397,6 +2463,18 @@
                 <div class="search-box">
                     <span>🔍</span>
                     <input type="text" id="searchFilter" placeholder="Buscar o empezar un nuevo chat..." oninput="handleSearchFilter(this.value)">
+                </div>
+            </div>
+
+            <!-- BANNER RECORDATORIO DE NOTIFICACIONES DE ESCRITORIO PC -->
+            <div id="desktopNotifBanner" style="display: none; margin: 6px 12px; padding: 8px 12px; background: linear-gradient(135deg, rgba(0,255,127,0.12), rgba(0,168,132,0.2)); border: 1px solid #00FF7F; border-radius: 8px; font-size: 11.5px; color: #FFFFFF; align-items: center; justify-content: space-between; gap: 8px;">
+                <div style="display: flex; align-items: center; gap: 8px; flex: 1;">
+                    <span style="font-size: 16px;">🔔</span>
+                    <span style="line-height: 1.3;"><b>Notificaciones PC:</b> Actívalas para que te avise con sonido y alerta en pantalla al recibir mensajes.</span>
+                </div>
+                <div style="display: flex; gap: 6px; align-items: center;">
+                    <button onclick="requestDesktopNotificationPermission(true)" style="background: #00FF7F; color: #000; border: none; border-radius: 6px; font-weight: 800; font-size: 11px; padding: 5px 10px; cursor: pointer;">Activar</button>
+                    <button onclick="dismissDesktopNotifBanner()" style="background: transparent; color: #94A3B8; border: none; font-size: 13px; cursor: pointer; padding: 2px 4px;" title="Cerrar">✕</button>
                 </div>
             </div>
 
@@ -2918,6 +2996,160 @@
                 } catch (_) {}
                 audioRingOsc = null;
             }
+        }
+
+        // ========================================================
+        // SISTEMA DE NOTIFICACIONES DE ESCRITORIO Y AUDIO EN PC
+        // ========================================================
+        const neoWebStartTime = Date.now();
+        const processedAlertIds = new Set();
+        let titleNotificationInterval = null;
+        const originalDocumentTitle = document.title || 'NeoMessage';
+
+        function playMessageNotificationSound() {
+            try {
+                const ctx = getAudioContext();
+                if (!ctx) return;
+                if (ctx.state === 'suspended') ctx.resume();
+                const now = ctx.currentTime;
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+
+                // Doble sonido suave tipo WhatsApp Web (campanilla 800Hz -> 1200Hz)
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(800, now);
+                osc.frequency.setValueAtTime(1200, now + 0.08);
+
+                gain.gain.setValueAtTime(0.25, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.35);
+            } catch (_) {}
+        }
+
+        function showNativeDesktopNotification(senderName, text, chatId) {
+            if (typeof Notification === 'undefined' || !('Notification' in window)) return;
+            if (Notification.permission !== 'granted') return;
+
+            try {
+                const preview = (text || 'Nuevo mensaje recibido').toString().replace(/\n/g, ' ').slice(0, 100);
+                const notif = new Notification(`💬 ${senderName || 'NeoMessage'}`, {
+                    body: preview,
+                    icon: 'favicon.ico',
+                    badge: 'favicon.ico',
+                    tag: 'neomsg_' + (chatId || 'general'),
+                    renotify: true
+                });
+
+                notif.onclick = function() {
+                    window.focus();
+                    if (chatId) {
+                        const targetChat = conversations.find(c => c.chatId === chatId);
+                        if (targetChat) selectChat(targetChat);
+                    }
+                    try { notif.close(); } catch (_) {}
+                };
+
+                setTimeout(() => {
+                    try { notif.close(); } catch (_) {}
+                }, 6000);
+            } catch (err) {
+                console.warn('Error al mostrar notificación de escritorio:', err);
+            }
+        }
+
+        function flashTitleNotification(senderName) {
+            if (document.hasFocus && document.hasFocus() && !document.hidden) return;
+
+            if (titleNotificationInterval) clearInterval(titleNotificationInterval);
+            let toggle = false;
+            titleNotificationInterval = setInterval(() => {
+                if (document.hasFocus && document.hasFocus() && !document.hidden) {
+                    resetTitleNotification();
+                    return;
+                }
+                const unreadTotal = conversations.reduce((acc, c) => acc + (c.unreadCount || 0), 0) || 1;
+                document.title = toggle ? originalDocumentTitle : `💬 (${unreadTotal}) Mensaje de ${senderName || 'NeoMessage'}`;
+                toggle = !toggle;
+            }, 1200);
+        }
+
+        function resetTitleNotification() {
+            if (titleNotificationInterval) {
+                clearInterval(titleNotificationInterval);
+                titleNotificationInterval = null;
+            }
+            document.title = originalDocumentTitle;
+        }
+
+        window.addEventListener('focus', resetTitleNotification);
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden && document.hasFocus && document.hasFocus()) {
+                resetTitleNotification();
+            }
+        });
+
+        function handleIncomingMessageAlert(msgId, senderName, text, chatId, timestamp) {
+            if (msgId && processedAlertIds.has(msgId)) return;
+            if (msgId) processedAlertIds.add(msgId);
+
+            // Evitar alertar mensajes viejos cargados durante el arranque inicial
+            if (timestamp && (Date.now() - timestamp > 120000)) return;
+
+            // 1. Sonido de notificación
+            playMessageNotificationSound();
+
+            // 2. Notificación flotante de escritorio en Windows PC
+            showNativeDesktopNotification(senderName, text, chatId);
+
+            // 3. Parpadeo en pestaña del navegador
+            flashTitleNotification(senderName);
+        }
+
+        function requestDesktopNotificationPermission(interactive = false) {
+            if (typeof Notification === 'undefined' || !('Notification' in window)) {
+                if (interactive) alert('Tu navegador no cuenta con soporte para notificaciones de escritorio.');
+                return;
+            }
+            if (Notification.permission === 'default') {
+                Notification.requestPermission().then(perm => {
+                    checkAndUpdateDesktopNotifBanner();
+                    if (perm === 'granted') {
+                        playMessageNotificationSound();
+                        showNativeDesktopNotification('🔔 NeoMessage', '¡Notificaciones en PC activadas con éxito!');
+                        showToast('✅ ¡Notificaciones de escritorio y sonido activados en tu PC!');
+                    } else if (interactive && perm === 'denied') {
+                        showToast('⚠️ Permiso de notificaciones denegado en tu navegador');
+                    }
+                }).catch(() => {});
+            } else if (Notification.permission === 'granted' && interactive) {
+                playMessageNotificationSound();
+                showNativeDesktopNotification('🔔 NeoMessage PC', '¡Notificaciones funcionando correctamente!');
+                showToast('🔔 Notificación de prueba emitida');
+            }
+        }
+
+        function checkAndUpdateDesktopNotifBanner() {
+            const banner = document.getElementById('desktopNotifBanner');
+            if (!banner) return;
+            if (typeof Notification === 'undefined' || !('Notification' in window) || Notification.permission === 'granted' || localStorage.getItem('neo_dismiss_notif_banner') === '1') {
+                banner.style.display = 'none';
+            } else {
+                banner.style.display = 'flex';
+            }
+        }
+
+        function dismissDesktopNotifBanner() {
+            localStorage.setItem('neo_dismiss_notif_banner', '1');
+            const banner = document.getElementById('desktopNotifBanner');
+            if (banner) banner.style.display = 'none';
+        }
+
+        function testNotificationFromHeader() {
+            requestDesktopNotificationPermission(true);
         }
 
         async function startCall(callType) {
@@ -3486,34 +3718,92 @@
             p.style.display = (p.style.display === 'none' || !p.style.display) ? 'flex' : 'none';
         }
 
-        function handleDocumentSelected(input) {
+        async function handleDocumentSelected(input) {
             if (!input.files || input.files.length === 0 || !currentChatId) return;
             const files = Array.from(input.files);
             const total = files.length;
             const captionInput = document.getElementById('messageInput');
             const typedCaption = captionInput ? captionInput.value.trim() : '';
             if (typedCaption && captionInput) captionInput.value = '';
-            showToast(`📦 Preparando ${total} archivo(s) para enviar...`);
+            showToast(`📦 Preparando ${total} archivo(s)...`);
 
-            files.forEach((file, index) => {
+            for (let index = 0; index < files.length; index++) {
+                const file = files[index];
                 const fileName = file.name;
                 const sizeBytes = file.size;
                 const sizeStr = formatFileSize(sizeBytes);
 
-                const reader = new FileReader();
-                reader.onload = (e) => {
-                    const b64 = e.target.result;
+                try {
+                    const reader = new FileReader();
+                    const b64DataUrl = await new Promise((resolve, reject) => {
+                        reader.onload = () => resolve(reader.result);
+                        reader.onerror = reject;
+                        reader.readAsDataURL(file);
+                    });
+
+                    let fileSourceUrl = b64DataUrl;
+                    if (sizeBytes > 350 * 1024) {
+                        showToast(`🚀 Subiendo a la nube: ${fileName} (${sizeStr})...`);
+                        const fileId = 'vault_' + Date.now() + '_' + Math.random().toString(36).substring(2, 8);
+                        const pureB64 = b64DataUrl.split(',')[1] || '';
+                        const vaultUrl = `https://neomessage-19ab4-default-rtdb.firebaseio.com/file_vault/${fileId}.json`;
+                        await fetch(vaultUrl, {
+                            method: 'PUT',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                name: fileName,
+                                size: sizeBytes,
+                                mime: file.type || getMimeByName(fileName),
+                                data: pureB64,
+                                timestamp: Date.now()
+                            })
+                        });
+                        fileSourceUrl = vaultUrl;
+                    }
+
                     const docPayload = (typedCaption && index === 0)
-                        ? `[Document]|${fileName}|${sizeStr}|${b64}\n${typedCaption}`
-                        : `[Document]|${fileName}|${sizeStr}|${b64}`;
-                    setTimeout(() => {
-                        dispatchMessageObject(docPayload);
-                        showToast(`✅ Archivo (${index + 1}/${total}): ${fileName}`);
-                    }, index * 200);
-                };
-                reader.readAsDataURL(file);
-            });
+                        ? `[Document]|${fileName}|${sizeStr}|${fileSourceUrl}\n${typedCaption}`
+                        : `[Document]|${fileName}|${sizeStr}|${fileSourceUrl}`;
+
+                    dispatchMessageObject(docPayload);
+                    showToast(`✅ Enviado (${index + 1}/${total}): ${fileName}`);
+                } catch (err) {
+                    console.error('Error al subir archivo:', err);
+                    showToast(`⚠️ Error al enviar ${fileName}: ${err.message || 'Fallo de red'}`);
+                }
+            }
             input.value = '';
+        }
+
+        function getMimeByName(name) {
+            const ext = (name || '').toLowerCase().split('.').pop();
+            switch (ext) {
+                case 'pdf': return 'application/pdf';
+                case 'docx': return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+                case 'doc': return 'application/msword';
+                case 'xlsx': return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+                case 'xls': return 'application/vnd.ms-excel';
+                case 'pptx': return 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+                case 'ppt': return 'application/vnd.ms-powerpoint';
+                case 'txt': return 'text/plain';
+                case 'csv': return 'text/comma-separated-values';
+                case 'mp3': return 'audio/mpeg';
+                case 'wav': return 'audio/wav';
+                case 'm4a': return 'audio/mp4';
+                case 'ogg': return 'audio/ogg';
+                case 'mp4': return 'video/mp4';
+                case 'mkv': return 'video/x-matroska';
+                case 'avi': return 'video/x-msvideo';
+                case 'jpg': case 'jpeg': return 'image/jpeg';
+                case 'png': return 'image/png';
+                case 'gif': return 'image/gif';
+                case 'webp': return 'image/webp';
+                case 'zip': return 'application/zip';
+                case 'rar': return 'application/x-rar-compressed';
+                case '7z': return 'application/x-7z-compressed';
+                case 'apk': return 'application/vnd.android.package-archive';
+                default: return 'application/octet-stream';
+            }
         }
 
         function handleMediaSelected(input) {
@@ -3671,68 +3961,83 @@
             return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
         }
 
-        // DESCARGADOR UNIVERSAL NATIVO (BLOB / DATA-URI / HTTP)
-        function downloadFileSafely(fileName, fileSource) {
+        // DESCARGADOR Y VISOR UNIVERSAL NATIVO (BLOB / DATA-URI / FILE_VAULT / HTTP)
+        function downloadFileSafely(fileName, fileSource, autoOpen = false) {
             if (!fileSource) {
                 showToast("⚠️ Archivo no disponible");
                 return;
             }
             try {
-                showToast(`📥 Descargando ${fileName || 'archivo'}...`);
+                showToast(`📥 Procesando ${fileName || 'archivo'}...`);
+                if (fileSource.includes('/file_vault/') || (fileSource.startsWith('http') && fileSource.endsWith('.json'))) {
+                    fetch(fileSource)
+                        .then(r => r.json())
+                        .then(vaultData => {
+                            if (vaultData && vaultData.data) {
+                                openOrDownloadBase64Data(fileName, vaultData.data, vaultData.mime || getMimeByName(fileName), autoOpen);
+                            } else {
+                                window.open(fileSource, '_blank');
+                            }
+                        })
+                        .catch(() => {
+                            window.open(fileSource, '_blank');
+                        });
+                    return;
+                }
                 if (fileSource.startsWith('data:')) {
                     const parts = fileSource.split(',');
                     const mimeMatch = parts[0].match(/:(.*?);/);
-                    const mime = mimeMatch ? mimeMatch[1] : 'application/octet-stream';
-                    const b64Data = parts[1];
-                    const byteCharacters = atob(b64Data);
-                    const byteArrays = [];
-                    for (let offset = 0; offset < byteCharacters.length; offset += 1024) {
-                        const slice = byteCharacters.slice(offset, offset + 1024);
-                        const byteNumbers = new Array(slice.length);
-                        for (let i = 0; i < slice.length; i++) {
-                            byteNumbers[i] = slice.charCodeAt(i);
-                        }
-                        byteArrays.push(new Uint8Array(byteNumbers));
-                    }
-                    const blob = new Blob(byteArrays, { type: mime });
-                    const blobUrl = URL.createObjectURL(blob);
-                    const a = document.createElement('a');
-                    a.href = blobUrl;
-                    a.download = fileName || 'descarga_neomessage';
-                    document.body.appendChild(a);
-                    a.click();
-                    setTimeout(() => {
-                        document.body.removeChild(a);
-                        URL.revokeObjectURL(blobUrl);
-                    }, 4000);
-                    showToast(`✅ Descarga completada: ${fileName}`);
-                } else {
-                    const a = document.createElement('a');
-                    a.href = fileSource;
-                    a.download = fileName || 'archivo_neomessage';
-                    a.target = '_blank';
-                    document.body.appendChild(a);
-                    a.click();
-                    setTimeout(() => {
-                        document.body.removeChild(a);
-                    }, 2000);
-                    showToast(`✅ Descargando: ${fileName}`);
+                    const mime = mimeMatch ? mimeMatch[1] : getMimeByName(fileName);
+                    openOrDownloadBase64Data(fileName, parts[1], mime, autoOpen);
+                    return;
                 }
+                const a = document.createElement('a');
+                a.href = fileSource;
+                a.download = fileName || 'archivo_neomessage';
+                a.target = '_blank';
+                document.body.appendChild(a);
+                a.click();
+                setTimeout(() => document.body.removeChild(a), 2000);
+                showToast(`✅ Descargando: ${fileName}`);
             } catch (err) {
                 console.error("Error al descargar:", err);
-                try {
-                    const a = document.createElement('a');
-                    a.href = fileSource;
-                    a.download = fileName || 'archivo';
-                    a.target = '_blank';
-                    document.body.appendChild(a);
-                    a.click();
-                    setTimeout(() => document.body.removeChild(a), 2000);
-                } catch (_) {
-                    showToast(`❌ Error al descargar: ${err.message}`);
-                }
             }
         }
+
+        function openOrDownloadBase64Data(fileName, b64Data, mime, autoOpen = false) {
+            const byteCharacters = atob(b64Data);
+            const byteArrays = [];
+            for (let offset = 0; offset < byteCharacters.length; offset += 1024) {
+                const slice = byteCharacters.slice(offset, offset + 1024);
+                const byteNumbers = new Array(slice.length);
+                for (let i = 0; i < slice.length; i++) {
+                    byteNumbers[i] = slice.charCodeAt(i);
+                }
+                byteArrays.push(new Uint8Array(byteNumbers));
+            }
+            const blob = new Blob(byteArrays, { type: mime || 'application/octet-stream' });
+            const blobUrl = URL.createObjectURL(blob);
+            
+            const lower = (fileName || '').toLowerCase();
+            const canPreviewInBrowser = lower.endsWith('.pdf') || lower.endsWith('.mp3') || lower.endsWith('.wav') || lower.endsWith('.mp4') || lower.endsWith('.png') || lower.endsWith('.jpg') || lower.endsWith('.jpeg') || lower.endsWith('.txt');
+            
+            if (autoOpen && canPreviewInBrowser) {
+                window.open(blobUrl, '_blank');
+                showToast(`📄 Abriendo ${fileName}...`);
+            } else {
+                const a = document.createElement('a');
+                a.href = blobUrl;
+                a.download = fileName || 'descarga_neomessage';
+                document.body.appendChild(a);
+                a.click();
+                setTimeout(() => {
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(blobUrl);
+                }, 4000);
+                showToast(`✅ Descarga completada: ${fileName}`);
+            }
+        }
+
         function downloadDocumentFromB64(fileName, docUrl) {
             downloadFileSafely(fileName, docUrl);
         }
@@ -4304,11 +4609,13 @@
 
         function sendPastedImage() {
             if (!pendingPastedImageB64 || !currentChatId) return;
+            const imgToSend = pendingPastedImageB64;
             const caption = document.getElementById('pastedImageCaption').value.trim();
-            const textToSend = caption ? ('[Media] ' + pendingPastedImageB64 + '\n' + caption) : ('[Media] ' + pendingPastedImageB64);
-            const approxKb = Math.round((pendingPastedImageB64.length * 0.75) / 1024);
-            dispatchMessageObject(textToSend);
+            // Limpiar estado ANTES de enviar para impedir doble envío por Enter + Clic
             cancelPastedImage();
+            const textToSend = caption ? ('[Media] ' + imgToSend + '\n' + caption) : ('[Media] ' + imgToSend);
+            const approxKb = Math.round((imgToSend.length * 0.75) / 1024);
+            dispatchMessageObject(textToSend);
             showToast('🖼️ Imagen enviada con éxito (~' + approxKb + ' KB)');
         }
 
@@ -4586,27 +4893,25 @@
             }
         }
 
-        // INICIALIZACIÓN DE LA APLICACIÓN
+        // INICIALIZACIÓN IDEMPOTENTE DE LA APLICACIÓN (CERO LISTENERS DUPLICADOS EN PC)
+        let _neoInitializedPhone10 = '';
+        let _neoPresenceIntervalId = null;
+        let _neoVisibilityBound = false;
+
         function initApp() {
-        // CONEXIÓN Y DESCONEXIÓN AUTOMÁTICA EN PC
-        db.ref('.info/connected').on('value', snap => {
-            if (snap.val() === true && myPhone) {
-                const uRef = db.ref(`users/${myPhone}`);
-                uRef.update({ online: true, status: 'Conectado', lastSeen: firebase.database.ServerValue.TIMESTAMP });
-                uRef.child('online').onDisconnect().set(false);
-                uRef.child('status').onDisconnect().set('Desconectado');
-                uRef.child('lastSeen').onDisconnect().set(firebase.database.ServerValue.TIMESTAMP);
+            if (!_neoVisibilityBound) {
+                _neoVisibilityBound = true;
+                document.addEventListener('visibilitychange', () => {
+                    const p10 = String(myPhone || '').replace(/\D/g, '').slice(-10);
+                    if (!p10) return;
+                    const uRef = db.ref(`users/${p10}`);
+                    if (document.visibilityState === 'visible') {
+                        uRef.update({ online: true, status: 'Conectado', lastSeen: Date.now() });
+                    } else {
+                        uRef.update({ online: false, status: 'Desconectado', lastSeen: Date.now() });
+                    }
+                });
             }
-        });
-        document.addEventListener('visibilitychange', () => {
-            if (!myPhone) return;
-            const uRef = db.ref(`users/${myPhone}`);
-            if (document.visibilityState === 'visible') {
-                uRef.update({ online: true, status: 'Conectado', lastSeen: Date.now() });
-            } else {
-                uRef.update({ online: false, status: 'Desconectado', lastSeen: Date.now() });
-            }
-        });
 
             const savedTheme = localStorage.getItem('neo_theme') || 'default';
             setAppTheme(savedTheme, false);
@@ -4616,14 +4921,28 @@
                 document.getElementById('mainChatPane').style.backgroundImage = `url(${savedWallpaper})`;
             }
 
-            // Si NO está autenticado mediante el celular físico:
+            // Si NO está autenticado:
+            if (!myPhone) {
+                myPhone = localStorage.getItem('neo_user_phone') || localStorage.getItem('neo_my_phone') || '';
+                myName = localStorage.getItem('neo_user_name') || localStorage.getItem('neo_my_name') || 'Usuario';
+            }
             if (!myPhone) {
                 document.getElementById('loginModal').style.display = 'flex';
+                switchLoginView('phone');
                 generateNewQRSession();
                 return;
             }
 
             document.getElementById('loginModal').style.display = 'none';
+
+            const myClean10Init = String(myPhone || '').replace(/\D/g, '').slice(-10);
+            if (_neoInitializedPhone10 === myClean10Init && myClean10Init.length === 10) {
+                // Ya inicializado para este usuario: evitar duplicar listeners de envío/recepción
+                renderChatsList();
+                renderContactsList();
+                return;
+            }
+            _neoInitializedPhone10 = myClean10Init;
 
             // 1. Sincronizar perfil propio
             syncMyProfileFromFirebase();
@@ -4631,10 +4950,10 @@
             // 2. Escuchar lista de bloqueados
             listenToBlockedUsers();
 
-            // 3. Escuchar usuarios de la red + mantener presencia propia en vivo
-            const myClean10Init = String(myPhone || '').replace(/\D/g, '').slice(-10);
+            // 3. Escuchar usuarios de la red + mantener presencia propia en vivo (1 solo listener)
             if (myClean10Init) {
                 const myPresenceRef = db.ref(`users/${myClean10Init}`);
+                db.ref('.info/connected').off();
                 db.ref('.info/connected').on('value', cSnap => {
                     if (cSnap.val() === true) {
                         myPresenceRef.update({ online: true, status: 'Conectado', lastSeen: firebase.database.ServerValue.TIMESTAMP });
@@ -4643,11 +4962,13 @@
                         myPresenceRef.child('lastSeen').onDisconnect().set(firebase.database.ServerValue.TIMESTAMP);
                     }
                 });
-                setInterval(() => {
+                if (_neoPresenceIntervalId) clearInterval(_neoPresenceIntervalId);
+                _neoPresenceIntervalId = setInterval(() => {
                     myPresenceRef.update({ online: true, lastSeen: firebase.database.ServerValue.TIMESTAMP });
                 }, 60000);
             }
 
+            db.ref('users').off();
             db.ref('users').on('value', (snap) => {
                 usersMap = snap.val() || {};
                 if (window.currentActiveContactPhone) {
@@ -4661,14 +4982,19 @@
             // 4. Escuchar contactos
             listenToUserContacts();
 
-            // 5. Escuchar chats
-            listenToUserChats();
+            // 5. Esperar a que IndexedDB hidrate todo el historial permanente antes de enlazar los chats
+            neoMsgReady.then(() => {
+                listenToUserChats();
+            });
 
             // 6. Escuchar estados de 24 horas
             listenToStatuses();
 
             // 7. Conectar Relay local
             connectLocalRelaySSE();
+
+            // 8. Notificaciones de escritorio en PC
+            checkAndUpdateDesktopNotifBanner();
         }
 
         
@@ -4980,7 +5306,7 @@
             qrTimer = setTimeout(() => {
                 document.getElementById('qrReloadOverlay').style.display = 'flex';
                 if (qrSessionListener) qrSessionListener.off();
-            }, 60000);
+            }, 300000);
         }
 
         function toggleManualCodeLogin() {
@@ -5361,10 +5687,29 @@
         // ESCUCHAR CHATS ACTIVOS (MODO ULTRA-LIGERO: CERO DESCARGA MASIVA DE FIREBASE + RESPALDO LOCAL)
         const watchedChatIdsWeb = new Set();
 
-        // ALMACEN LOCAL EN INDEXEDDB (cientos de MB): ya no se pierden fotos ni mensajes por el limite de 5 MB de localStorage
+        // ALMACEN LOCAL PERMANENTE EN INDEXEDDB + ESPEJO DE SEGURIDAD:
+        // Los mensajes leídos y enviados NUNCA se borran solos (ni al pasar 1 día ni al recargar). Solo cuando el usuario los elimina.
         const neoMsgCache = {};
         let neoMsgIdb = null;
+        let neoMsgIdbLoaded = false;
+
+        function getLocallyDeletedIdsWeb(chatId) {
+            try {
+                return new Set(JSON.parse(localStorage.getItem('neo_web_del_ids_' + chatId) || '[]'));
+            } catch (_) { return new Set(); }
+        }
+
+        function markLocallyDeletedIdWeb(chatId, msgId) {
+            if (!chatId || !msgId) return;
+            try {
+                const s = getLocallyDeletedIdsWeb(chatId);
+                s.add(msgId);
+                localStorage.setItem('neo_web_del_ids_' + chatId, JSON.stringify(Array.from(s).slice(-2000)));
+            } catch (_) {}
+        }
+
         const neoMsgReady = new Promise(resolve => {
+            const finish = () => { neoMsgIdbLoaded = true; resolve(); };
             try {
                 const req = indexedDB.open('neo_web_msgs', 1);
                 req.onupgradeneeded = () => req.result.createObjectStore('msgs');
@@ -5375,42 +5720,75 @@
                         cur.onsuccess = () => {
                             const c = cur.result;
                             if (c) {
-                                neoMsgCache[c.key] = Object.assign({}, c.value || {}, neoMsgCache[c.key] || {});
+                                const delSet = getLocallyDeletedIdsWeb(c.key);
+                                const merged = Object.assign({}, c.value || {}, neoMsgCache[c.key] || {});
+                                delSet.forEach(did => { delete merged[did]; });
+                                neoMsgCache[c.key] = merged;
                                 c.continue();
                             } else {
-                                resolve();
+                                finish();
                             }
                         };
-                        cur.onerror = () => resolve();
-                    } catch (_) { resolve(); }
+                        cur.onerror = () => finish();
+                    } catch (_) { finish(); }
                 };
-                req.onerror = () => resolve();
-            } catch (_) { resolve(); }
+                req.onerror = () => finish();
+            } catch (_) { finish(); }
         });
 
         function getLocalChatMessages(chatId) {
-            if (neoMsgCache[chatId]) return Object.assign({}, neoMsgCache[chatId]);
+            const delSet = getLocallyDeletedIdsWeb(chatId);
+            const result = {};
             try {
-                const raw = localStorage.getItem('neo_web_msgs_' + chatId);
-                if (raw) {
-                    const m = JSON.parse(raw);
-                    neoMsgCache[chatId] = m;
-                    return Object.assign({}, m);
+                const rawBak = localStorage.getItem('neo_web_msgs_bak_' + chatId) || localStorage.getItem('neo_web_msgs_' + chatId);
+                if (rawBak) {
+                    const parsed = JSON.parse(rawBak) || {};
+                    Object.keys(parsed).forEach(k => { if (!delSet.has(k) && parsed[k]) result[k] = parsed[k]; });
                 }
             } catch (_) {}
-            return {};
+            if (neoMsgCache[chatId]) {
+                Object.keys(neoMsgCache[chatId]).forEach(k => {
+                    if (!delSet.has(k) && neoMsgCache[chatId][k]) result[k] = neoMsgCache[chatId][k];
+                });
+            }
+            neoMsgCache[chatId] = Object.assign({}, result);
+            return Object.assign({}, result);
         }
 
-        function saveLocalChatMessages(chatId, msgsMap) {
+        function saveLocalChatMessages(chatId, msgsMap, replaceExact) {
+            if (!chatId) return;
             try {
-                const entries = Object.values(msgsMap).filter(m => m && m.id).sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0)).slice(-5000);
-                const pruned = {};
-                entries.forEach(m => { pruned[m.id] = m; });
-                neoMsgCache[chatId] = pruned;
+                const delSet = getLocallyDeletedIdsWeb(chatId);
+                // Fusión NO destructiva: jamás sobrescribe mensajes antiguos de IndexedDB salvo borrado explícito del usuario
+                const base = replaceExact ? {} : (neoMsgCache[chatId] || {});
+                const combined = Object.assign({}, base, msgsMap || {});
+                const entries = Object.values(combined)
+                    .filter(m => m && m.id && !delSet.has(m.id) && (m.text || m.timestamp))
+                    .sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0))
+                    .slice(-50000);
+                const finalMap = {};
+                entries.forEach(m => { finalMap[m.id] = m; });
+                neoMsgCache[chatId] = finalMap;
+
                 neoMsgReady.then(() => {
-                    try { if (neoMsgIdb) neoMsgIdb.transaction('msgs', 'readwrite').objectStore('msgs').put(pruned, chatId); } catch (_) {}
+                    try {
+                        // Re-fusionar con lo que haya cargado IndexedDB si replaceExact es falso
+                        const latest = replaceExact ? finalMap : Object.assign({}, neoMsgCache[chatId] || {}, finalMap);
+                        delSet.forEach(did => { delete latest[did]; });
+                        neoMsgCache[chatId] = latest;
+                        if (neoMsgIdb) {
+                            neoMsgIdb.transaction('msgs', 'readwrite').objectStore('msgs').put(latest, chatId);
+                        }
+                    } catch (_) {}
                 });
-                try { localStorage.removeItem('neo_web_msgs_' + chatId); } catch (_) {}
+
+                // Espejo secundario ligero en localStorage (últimos 150 mensajes de texto/ligeros) para resistencia total
+                try {
+                    const lightBak = {};
+                    entries.filter(m => String(m.text || '').length < 4000).slice(-150).forEach(m => { lightBak[m.id] = m; });
+                    localStorage.setItem('neo_web_msgs_bak_' + chatId, JSON.stringify(lightBak));
+                    localStorage.removeItem('neo_web_msgs_' + chatId);
+                } catch (_) {}
             } catch (_) {}
         }
 
@@ -5419,7 +5797,10 @@
             neoMsgReady.then(() => {
                 try { if (neoMsgIdb) neoMsgIdb.transaction('msgs', 'readwrite').objectStore('msgs').delete(chatId); } catch (_) {}
             });
-            try { localStorage.removeItem('neo_web_msgs_' + chatId); } catch (_) {}
+            try {
+                localStorage.removeItem('neo_web_msgs_' + chatId);
+                localStorage.removeItem('neo_web_msgs_bak_' + chatId);
+            } catch (_) {}
         }
 
         function saveLocalConversationsWeb() {
@@ -5433,14 +5814,23 @@
         function upsertConversationWeb(entry) {
             const idx = conversations.findIndex(c => c.chatId === entry.chatId);
             if (idx !== -1) {
+                if (entry.incrementUnread) {
+                    conversations[idx].unreadCount = (conversations[idx].unreadCount || 0) + 1;
+                }
                 conversations[idx] = Object.assign({}, conversations[idx], entry);
             } else {
+                if (entry.incrementUnread) {
+                    entry.unreadCount = 1;
+                }
                 conversations.push(entry);
             }
             conversations.sort((a, b) => {
+                const timeA = a.timestamp || 0;
+                const timeB = b.timestamp || 0;
+                if (timeB !== timeA) return timeB - timeA;
                 if (a.isSelf) return -1;
                 if (b.isSelf) return 1;
-                return (b.timestamp || 0) - (a.timestamp || 0);
+                return 0;
             });
             saveLocalConversationsWeb();
             renderChatsList();
@@ -5477,12 +5867,14 @@
                 });
             }
 
-            // Escuchar únicamente el último mensaje (.limitToLast(1)) para no descargar nunca todo el árbol
+            // Escuchar únicamente el último mensaje (.limitToLast(1)) para vista previa, conservando siempre el historial local completo
             db.ref(`chats/${cId}/messages`).limitToLast(1).on('value', snap => {
                 const val = snap.val();
                 if (!val) return;
-                const lastM = Object.values(val)[0];
-                if (!lastM) return;
+                const key0 = Object.keys(val)[0];
+                const lastM = val[key0];
+                if (!lastM || (!lastM.text && !lastM.senderId && !lastM.timestamp)) return;
+                if (!lastM.id) lastM.id = key0;
 
                 // Guardar en el respaldo local de la PC
                 const mapNow = getLocalChatMessages(cId);
@@ -5492,7 +5884,17 @@
                 }
 
                 const sId = String(lastM.senderId || '').replace(/\D/g, '').slice(-10);
-                const peerName = (sId && sId !== myCleanPhone && isValidPersonNameWeb(lastM.senderName)) ? lastM.senderName.trim() : null;
+                const isFromOther = sId && sId !== myCleanPhone;
+                const peerName = (isFromOther && isValidPersonNameWeb(lastM.senderName)) ? lastM.senderName.trim() : null;
+
+                const msgTime = Number(lastM.timestamp) || Date.now();
+                const isLive = msgTime > (neoWebStartTime - 8000);
+                const isUnfocusedOrDifferentChat = (currentChatId !== cId || document.hidden || !(document.hasFocus && document.hasFocus()));
+                const shouldNotify = isFromOther && isLive && isUnfocusedOrDifferentChat;
+
+                if (shouldNotify) {
+                    handleIncomingMessageAlert(lastM.id, peerName || groupTitle || otherPhone, lastM.text, cId, msgTime);
+                }
 
                 upsertConversationWeb({
                     chatId: cId,
@@ -5500,9 +5902,10 @@
                     name: isGroup ? (groupTitle || 'Grupo') : resolveContactNameWeb(otherPhone, peerName),
                     peerSenderName: peerName,
                     lastText: formatPreviewText(lastM.text),
-                    timestamp: lastM.timestamp || Date.now(),
+                    timestamp: msgTime,
                     isGroup: !!isGroup,
-                    isSelf: false
+                    isSelf: false,
+                    incrementUnread: shouldNotify
                 });
             });
         }
@@ -5563,6 +5966,7 @@
             });
 
             // 3.5 SINCRONIZACION CELULAR -> PC: mensajes enviados desde mi celular (otro dispositivo de MI cuenta)
+            db.ref(`sync/${myCleanPhone}`).off();
             db.ref(`sync/${myCleanPhone}`).on('child_added', snap => {
                 const v = snap.val();
                 if (!v || !v.msg || !v.chatId) { snap.ref.remove(); return; }
@@ -5601,6 +6005,7 @@
             });
 
             // 4. Escuchar avisos ligeros entrantes en inbox/{myCleanPhone} (< 200 bytes)
+            db.ref(`inbox/${myCleanPhone}`).off();
             db.ref(`inbox/${myCleanPhone}`).on('child_added', snap => {
                 const notice = snap.val();
                 if (!notice) return;
@@ -5608,14 +6013,25 @@
                 const sPhone = String(notice.senderId || '').replace(/\D/g, '').slice(-10);
                 if (cId && sPhone) {
                     attachLightweightChatWatcher(cId, sPhone, cId.startsWith('group_'), notice.senderName);
+
+                    const noticeTime = Number(notice.timestamp) || Date.now();
+                    const isLive = noticeTime > (neoWebStartTime - 8000);
+                    const isUnfocusedOrDifferentChat = (currentChatId !== cId || document.hidden || !(document.hasFocus && document.hasFocus()));
+                    const shouldNotify = isLive && isUnfocusedOrDifferentChat;
+
+                    if (shouldNotify) {
+                        handleIncomingMessageAlert(notice.id || snap.key, notice.senderName || sPhone, notice.text || 'Nuevo mensaje', cId, noticeTime);
+                    }
+
                     upsertConversationWeb({
                         chatId: cId,
                         recipientPhone: sPhone,
                         name: resolveContactNameWeb(sPhone, notice.senderName),
                         peerSenderName: notice.senderName,
                         lastText: formatPreviewText(notice.text || 'Nuevo mensaje'),
-                        timestamp: notice.timestamp || Date.now(),
-                        isSelf: false
+                        timestamp: noticeTime,
+                        isSelf: false,
+                        incrementUnread: shouldNotify
                     });
                 }
             });
@@ -5676,8 +6092,13 @@
             }
 
             filtered.forEach(item => {
+                const hasUnread = Boolean(item.unreadCount && item.unreadCount > 0);
                 const row = document.createElement('div');
-                row.className = `chat-row ${currentChatId === item.chatId ? 'active' : ''}`;
+                row.className = `chat-row ${currentChatId === item.chatId ? 'active' : ''} ${hasUnread ? 'has-unread' : ''}`;
+                if (hasUnread) {
+                    row.style.borderLeft = '4px solid #00FF7F';
+                    row.style.background = 'rgba(0, 255, 127, 0.08)';
+                }
                 
                 const displayName = (item.isSelf || item.isGroup) ? item.name : resolveContactNameWeb(item.recipientPhone, item.peerSenderName || item.name);
                 const p10 = (!item.isSelf && !item.isGroup && item.recipientPhone) ? String(item.recipientPhone).replace(/\D/g, '').slice(-10) : '';
@@ -5699,16 +6120,16 @@
                     <div class="chat-meta">
                         <div class="chat-title-row">
                             <span class="chat-name" style="display:flex; align-items:center; gap:6px; overflow:hidden; text-overflow:ellipsis;">
-                                <span>${escapeHtml(displayName)}</span>
+                                <span style="${hasUnread ? 'font-weight:800; color:#FFFFFF;' : ''}">${escapeHtml(displayName)}</span>
                                 ${showPhoneBadge ? `<span style="font-size:11px; color:#00FF7F; font-weight:600; flex-shrink:0;">📱 ${escapeHtml(p10)}</span>` : ''}
                             </span>
-                            <span class="chat-time">${timeStr}</span>
+                            <span class="chat-time" style="${hasUnread ? 'color:#00FF7F; font-weight:700;' : ''}">${timeStr}</span>
                         </div>
                         ${(!item.isSelf && !item.isGroup && contactPresenceSub) ? `<div style="font-size:10.5px; color:${isContactOnline ? '#00FF7F' : '#94A3B8'}; font-weight:${isContactOnline ? '600' : '400'}; margin-bottom:2px;">${isContactOnline ? '🟢 en línea' : ('🕒 ' + escapeHtml(contactPresenceSub))}</div>` : ''}
                         <div style="display:flex; justify-content:space-between; align-items:center;">
-                            <span class="chat-last-msg" style="${(item.unreadCount && item.unreadCount > 0) ? 'font-weight:700; color:#FFFFFF;' : ''}">${escapeHtml(item.lastText)}</span>
+                            <span class="chat-last-msg" style="${hasUnread ? 'font-weight:700; color:#FFFFFF;' : ''}">${escapeHtml(item.lastText)}</span>
                             <div style="display:flex; gap:6px; align-items:center;">
-                                ${(item.unreadCount && item.unreadCount > 0) ? `<span style="background:#00A884; color:#000; font-weight:800; font-size:11px; min-width:18px; height:18px; border-radius:9px; display:inline-flex; align-items:center; justify-content:center; padding:0 4px;">${item.unreadCount}</span>` : ''}
+                                ${hasUnread ? `<span style="background: linear-gradient(135deg, #00FF7F, #00C853); color: #000; font-weight: 800; font-size: 11px; min-width: 20px; height: 20px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; padding: 0 5px; box-shadow: 0 0 8px rgba(0,255,127,0.5);">● ${item.unreadCount}</span>` : ''}
                                 ${!item.isSelf ? `<button class="row-delete-btn" onclick="event.stopPropagation(); clearChatHistory('${item.chatId}', '${item.recipientPhone}', '${escapeHtml(displayName)}')" title="Vaciar mensajes del chat">🧹</button><button class="row-delete-btn" onclick="event.stopPropagation(); deleteChatWithNoTrace('${item.chatId}', '${item.recipientPhone}', '${escapeHtml(displayName)}')" title="Eliminar conversación de la lista">🗑️</button>` : ''}
                             </div>
                         </div>
@@ -6149,7 +6570,9 @@
         // SELECCIONAR CHAT
         function selectChat(item) {
             item.unreadCount = 0;
+            resetTitleNotification();
             currentChatId = item.chatId;
+            saveLocalConversationsWeb();
             currentRecipient = item.recipientPhone;
             const resolvedName = (item.isSelf || item.isGroup) ? item.name : resolveContactNameWeb(item.recipientPhone, item.peerSenderName || item.name);
             const p10 = (!item.isSelf && !item.isGroup && item.recipientPhone) ? String(item.recipientPhone).replace(/\D/g, '').slice(-10) : '';
@@ -6191,29 +6614,39 @@
             const messagesContainer = document.getElementById('messagesList');
             messagesContainer.innerHTML = '<div style="text-align:center; color:var(--text-secondary); font-size:12px; margin-top:20px;">Cargando mensajes...</div>';
 
-            messagesListener = db.ref(`chats/${currentChatId}/messages`).limitToLast(50);
-            messagesListener.on('value', snap => {
-                messagesContainer.innerHTML = '';
-                const cloudMsgs = snap.val() || {};
-                const localMsgs = getLocalChatMessages(currentChatId);
-                const mergedMap = Object.assign({}, localMsgs);
-                const myClean10 = String(myPhone || '').replace(/\D/g, '').slice(-10);
+            const activeSelectedChatId = currentChatId;
+            neoMsgReady.then(() => {
+                if (currentChatId !== activeSelectedChatId) return;
+                if (messagesListener) messagesListener.off();
+                messagesListener = db.ref(`chats/${currentChatId}/messages`).limitToLast(500);
+                messagesListener.on('value', snap => {
+                    messagesContainer.innerHTML = '';
+                    const cloudMsgs = snap.val() || {};
+                    const delSet = getLocallyDeletedIdsWeb(currentChatId);
+                    const localMsgs = getLocalChatMessages(currentChatId);
+                    const mergedMap = Object.assign({}, localMsgs);
+                    const myClean10 = String(myPhone || '').replace(/\D/g, '').slice(-10);
 
-                Object.keys(cloudMsgs).forEach(k => {
-                    const cm = cloudMsgs[k];
-                    if (cm) {
+                    Object.keys(cloudMsgs).forEach(k => {
+                        const cm = cloudMsgs[k];
+                        if (!cm || typeof cm !== 'object') return;
+                        // Ignorar y limpiar subnodos corruptos sin texto ni remitente ni timestamp
+                        if (!cm.text && !cm.senderId && !cm.timestamp) {
+                            if (k && k !== 'messages') db.ref(`chats/${currentChatId}/messages/${k}`).remove().catch(() => {});
+                            return;
+                        }
                         const mid = cm.id || k;
                         cm.id = mid;
                         if (cm.deleted || cm.isDeletedForEveryone || cm.text === '[DELETED]') {
+                            markLocallyDeletedIdWeb(currentChatId, mid);
                             delete mergedMap[mid];
-                        } else {
+                        } else if (!delSet.has(mid)) {
                             mergedMap[mid] = cm;
                         }
-                        // Mensajes leídos y entregados permanecen para siempre (estilo WhatsApp)
-                    }
-                });
+                    });
 
-                saveLocalChatMessages(currentChatId, mergedMap);
+                    // Guardar permanentemente en IndexedDB + espejo local (leídos y enviados jamás expiran)
+                    saveLocalChatMessages(currentChatId, mergedMap, false);
 
                 
                 const list = Object.values(mergedMap).sort((a,b) => (a.timestamp||0) - (b.timestamp||0));
@@ -6250,14 +6683,19 @@
                         }
                     }
                     renderMessageBubble(m);
-                    // Marcar como leído
-                    const senderClean = (m.senderId || '').replace(/\D/g, '');
-                    if (senderClean !== myPhone && (!m.readBy || !m.readBy[myPhone])) {
-                        db.ref(`chats/${currentChatId}/messages/${m.id}/readBy/${myPhone}`).set(true);
+                    // Marcar como leído en local y en Firebase (únicamente si el mensaje existe en la nube para no crear nodos vacíos)
+                    const senderClean10 = String(m.senderId || '').replace(/\D/g, '').slice(-10);
+                    if (senderClean10 && senderClean10 !== myClean10 && (!m.readBy || (!m.readBy[myPhone] && !m.readBy[myClean10]))) {
+                        m.readBy = Object.assign({}, m.readBy || {}, { [myClean10]: true });
+                        if (cloudMsgs[m.id] && (cloudMsgs[m.id].text || cloudMsgs[m.id].timestamp)) {
+                            db.ref(`chats/${currentChatId}/messages/${m.id}/readBy/${myClean10}`).set(true);
+                        }
                     }
                 });
 
+                saveLocalChatMessages(currentChatId, mergedMap, false);
                 messagesContainer.scrollTop = messagesContainer.scrollHeight;
+                });
             });
 
             document.getElementById('messageInput').focus();
@@ -6288,10 +6726,11 @@
 
         function deleteMessageForMeWeb(msgId) {
             if (!currentChatId || !msgId) return;
-            // 1. Quitar del respaldo local de esta PC
+            // 1. Quitar explícitamente por decisión del usuario en esta PC
+            markLocallyDeletedIdWeb(currentChatId, msgId);
             const localMap = getLocalChatMessages(currentChatId);
             delete localMap[msgId];
-            saveLocalChatMessages(currentChatId, localMap);
+            saveLocalChatMessages(currentChatId, localMap, true);
 
             // 2. Si era un mensaje recibido que seguía en Firebase, limpiarlo también de Firebase
             db.ref(`chats/${currentChatId}/messages/${msgId}`).remove().catch(() => {});
@@ -6315,10 +6754,11 @@
             if (!currentChatId || !msgId) return;
             const opt = confirm("¿Eliminar este mensaje para todos?\n\n• Aceptar: Eliminar para todos\n• Cancelar: No eliminar");
             if (opt) {
-                // 1. Quitar del respaldo local de esta PC inmediatamente
+                // 1. Quitar explícitamente por decisión del usuario en esta PC
+                markLocallyDeletedIdWeb(currentChatId, msgId);
                 const localMap = getLocalChatMessages(currentChatId);
                 delete localMap[msgId];
-                saveLocalChatMessages(currentChatId, localMap);
+                saveLocalChatMessages(currentChatId, localMap, true);
 
                 // 2. Quitar burbuja de la pantalla al instante
                 const el = document.getElementById('msg_' + msgId);
@@ -6543,6 +6983,7 @@
                         </div>
                     `;
                 } else {
+                    const isPdf = lowerName.endsWith('.pdf');
                     docBodyHtml = `
                         <div class="doc-msg-box">
                             <div class="doc-icon">${docIcon}</div>
@@ -6550,7 +6991,10 @@
                                 <div class="doc-name" title="${safeDocName}">${safeDocName}</div>
                                 <div class="doc-size">${escapeHtml(docSize)}</div>
                             </div>
-                            <button class="doc-btn-download" onclick="downloadFileSafely(decodeURIComponent('${encodeURIComponent(docName)}'), decodeURIComponent('${safeDocUrl}'))" title="Descargar archivo">⬇️ Descargar</button>
+                            <div style="display:flex; gap:6px;">
+                                <button class="doc-btn-download" style="background:#00A884; color:#FFF; font-weight:700;" onclick="downloadFileSafely(decodeURIComponent('${encodeURIComponent(docName)}'), decodeURIComponent('${safeDocUrl}'), true)" title="Abrir y ver archivo">${isPdf ? '👁️ Abrir PDF' : '📂 Abrir'}</button>
+                                <button class="doc-btn-download" onclick="downloadFileSafely(decodeURIComponent('${encodeURIComponent(docName)}'), decodeURIComponent('${safeDocUrl}'), false)" title="Descargar a la PC">⬇️ Guardar</button>
+                            </div>
                         </div>
                     `;
                 }
@@ -6897,11 +7341,17 @@
             audio.currentTime = clickPos * audio.duration;
         }
 
-        // ENVIAR MENSAJE
-        function sendMessage() {
+        // ENVIAR MENSAJE CON CANDADO ANTI-DUPLICADOS EN PC
+        let _lastPcSendChat = '';
+        let _lastPcSendPayload = '';
+        let _lastPcSendTime = 0;
+        let _isSendingTextLock = false;
+
+        function sendMessage(directText) {
+            if (_isSendingTextLock) return;
             if (currentChatId) db.ref(`typing/${currentChatId}`).remove();
             const input = document.getElementById('messageInput');
-            const txt = input.value.trim();
+            const txt = (typeof directText === 'string' && directText.trim()) ? directText.trim() : (input ? input.value.trim() : '');
             if (!txt || !currentChatId) return;
 
             if (blockedUsers[currentRecipient]) {
@@ -6909,12 +7359,30 @@
                 return;
             }
 
-            input.value = '';
-            input.style.height = '42px';
-            dispatchMessageObject(txt);
+            _isSendingTextLock = true;
+            try {
+                if (input && typeof directText !== 'string') {
+                    input.value = '';
+                    input.style.height = '42px';
+                    handleMessageInputChange(input);
+                }
+                dispatchMessageObject(txt);
+            } finally {
+                setTimeout(() => { _isSendingTextLock = false; }, 180);
+            }
         }
 
         function dispatchMessageObject(textPayload) {
+            if (!currentChatId || !textPayload) return;
+            const nowMs = Date.now();
+            // Bloquear doble disparo accidental de teclado/clic (< 900 ms con idéntico contenido al mismo chat)
+            if (_lastPcSendChat === currentChatId && _lastPcSendPayload === textPayload && (nowMs - _lastPcSendTime) < 900) {
+                return;
+            }
+            _lastPcSendChat = currentChatId;
+            _lastPcSendPayload = textPayload;
+            _lastPcSendTime = nowMs;
+
             const newRef = db.ref(`chats/${currentChatId}/messages`).push();
             const msgId = newRef.key;
 
@@ -6958,24 +7426,24 @@
                 });
             }
 
-            // 2. Relay local hacia el destinatario (<1ms)
-            fetch('/send', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    to: currentRecipient,
-                    chatId: currentChatId,
-                    message: msgObj
-                })
-            }).catch(() => {});
+            // 2. Actualizar conversación local en esta PC al instante
+            upsertConversationWeb({
+                chatId: currentChatId,
+                recipientPhone: currentRecipient,
+                name: currentContactName || currentRecipient,
+                lastText: formatPreviewText(textPayload),
+                timestamp: msgObj.timestamp,
+                isGroup: String(currentChatId).startsWith('group_'),
+                isSelf: isSameSender(currentRecipient, myPhone)
+            });
 
-            // 3. Notificar inmediatamente a MI PROPIO CELULAR
-            if (currentRecipient !== myPhone) {
+            // 3. Relay local únicamente cuando corre conectado a nodo local
+            if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
                 fetch('/send', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
-                        to: myPhone,
+                        to: currentRecipient,
                         chatId: currentChatId,
                         message: msgObj
                     })
@@ -7393,6 +7861,7 @@
         function handleInputKey(e) {
             if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();
+                if (e.repeat || e.isComposing || e.keyCode === 229) return;
                 sendMessage();
             }
         }
@@ -7581,7 +8050,36 @@
         }
 
         // Reenviar mensaje (texto, fotos, videos, documentos, audios) a cualquier chat, contacto o grupo
-        function triggerForwardFromContext() {
+        function triggerShareFromContext() {
+    if (!contextTargetMsg) return;
+    const m = document.getElementById('msgContextMenu');
+    if (m) m.style.display = 'none';
+    const text = contextTargetMsg.text || '';
+    let shareText = text;
+    let shareTitle = 'NeoMessage';
+    if (text.startsWith('[Document]|')) {
+        const parts = text.split('|');
+        shareTitle = parts[1] || 'Documento';
+        shareText = '📄 Archivo compartido desde NeoMessage: ' + (parts[1] || 'Documento');
+        if (parts[3] && parts[3].startsWith('http')) {
+            shareText += '\n' + parts[3];
+        }
+    } else if (text.startsWith('[Base64Image]') || text.startsWith('[Image]')) {
+        shareTitle = 'Foto NeoMessage';
+        shareText = '🖼️ Foto compartida desde NeoMessage';
+    }
+    if (navigator.share) {
+        navigator.share({
+            title: shareTitle,
+            text: shareText
+        }).catch(function() {});
+    } else {
+        const waUrl = 'https://api.whatsapp.com/send?text=' + encodeURIComponent(shareText);
+        window.open(waUrl, '_blank');
+    }
+}
+
+function triggerForwardFromContext() {
             if (!contextTargetMsg) return;
             const txt = contextTargetMsg.text || '';
             if (!txt || txt === '[DELETED]') {
@@ -7606,8 +8104,9 @@
                 addT(currentChatId, currentRecipient, `${currentName} (Reenviar a este mismo chat)`, isCurGrp, isCurSelf, true);
             }
 
+            const selfCid = `private_${myP10}_${myP10}`;
             const selfTitle = (myName && myName.trim()) ? `${myName.trim()} (Tú)` : 'Mis Notas Personales (Tú)';
-            addT(`private_${myPhone}_${myPhone}`, myPhone, selfTitle, false, true, false);
+            addT(selfCid, myP10, selfTitle, false, true, false);
             conversations.forEach(c => {
                 if (c.isSelf) return;
                 const isGrp = !!c.isGroup || String(c.chatId).startsWith('group_');
@@ -7721,25 +8220,14 @@
                 if (!m || !m.id || m.deleted || m.isDeletedForEveryone || m.text === '[DELETED]') return;
                 count++;
                 setTimeout(() => {
-                    // 1. Enviar a tu celular vía sync node (Room SQLite)
+                    // 1. Sincronizar silenciosamente con TU propio celular vía sync node (SQLite Room)
                     db.ref(`sync/${myP10}/${m.id}`).set({
                         origin: 'pc',
                         chatId: currentChatId,
                         msg: m
                     });
-                    // 2. Restaurar en el chat de la nube si faltaba
-                    db.ref(`chats/${currentChatId}/messages/${m.id}`).set(m);
-                    // 3. Notificar inbox si es mensaje propio
-                    if (rec10 && rec10 !== myP10 && isSameSender(m.senderId, myPhone)) {
-                        db.ref(`inbox/${rec10}/${m.id}`).set({
-                            id: m.id,
-                            chatId: currentChatId,
-                            senderId: myPhone,
-                            senderName: myName,
-                            text: formatPreviewText(m.text || '').slice(0, 80),
-                            timestamp: m.timestamp || Date.now()
-                        });
-                    }
+                    // 2. Asegurar respaldo en el árbol del chat sin reenviar alertas inbox al destinatario
+                    db.ref(`chats/${currentChatId}/messages/${m.id}`).update(m);
                 }, idx * 100);
             });
             setTimeout(() => {
@@ -8040,6 +8528,10 @@ function forwardMessageToChat(t, textPayload) {
         <div class="context-item" onclick="resendCurrentMsgToThisChat()" style="color:#25D366; font-weight:600;">
             <span>🔄</span>
             <span>Reenviar a este chat y celular</span>
+        </div>
+        <div class="context-item" onclick="triggerShareFromContext()" style="color:#00e5ff; font-weight:600;">
+            <span>📤</span>
+            <span>Compartir (WhatsApp, Web...)</span>
         </div>
         <div class="context-item" onclick="triggerStarFromContext()">
             <span>⭐</span>
@@ -8803,6 +9295,30 @@ function forwardMessageToChat(t, textPayload) {
     <!-- MODAL: PUNTO DE VENTA (POS BÁSICO OPCIONAL) CON CATÁLOGO, CLIENTES Y CORTE DEL DÍA -->
     
     <!-- MODAL NEOSALUD: FICHA MÉDICA SOBERANA Y BOTÓN SOS DE EMERGENCIA CON GPS -->
+    
+    <!-- MODAL DE ACTUALIZACIÓN AUTOMÁTICA PARA PC & WEB -->
+    <div id="pcUpdateModal" class="modal-overlay" style="display: none; z-index: 100050;">
+        <div class="dialog-card" style="max-width: 440px; text-align: center; border: 2px solid #00FF7F; box-shadow: 0 0 35px rgba(0, 255, 127, 0.45); padding: 24px;">
+            <div style="font-size: 42px; margin-bottom: 8px;">🚀</div>
+            <h3 style="color: #00FF7F; margin: 0 0 6px 0; font-size: 20px; font-weight: 900;">¡Nueva Versión de NeoMessage!</h3>
+            <div id="updateVersionBadge" style="display: inline-block; background: rgba(0, 255, 127, 0.15); color: #00FF7F; font-weight: bold; font-size: 13px; padding: 4px 14px; border-radius: 20px; border: 1px solid #00FF7F; margin-bottom: 12px;">v3.49 Disponible</div>
+            
+            <div style="text-align: left; font-size: 12px; color: #94A3B8; margin-bottom: 4px; font-weight: bold;">Novedades y Mejoras:</div>
+            <div id="updateChangelogText" style="background: #0F172A; border: 1px solid #334155; border-radius: 10px; padding: 12px; font-size: 13px; color: #CBD5E1; text-align: left; line-height: 1.5; margin-bottom: 16px; max-height: 140px; overflow-y: auto;">
+                Mejoras de rendimiento, estabilidad y nuevas funciones soberanas.
+            </div>
+            
+            <div id="updateCountdownBox" style="font-size: 13px; color: #FFD700; font-weight: bold; margin-bottom: 16px; background: rgba(255, 215, 0, 0.1); padding: 8px; border-radius: 8px; border: 1px solid rgba(255, 215, 0, 0.3);">
+                ⚡ Actualizando automáticamente en <span id="updateCountdownSecs" style="font-size: 16px; color: #00FF7F;">5</span> segundos...
+            </div>
+            
+            <div style="display: flex; gap: 10px;">
+                <button id="btnDismissUpdate" onclick="closeUpdateModal()" style="flex: 1; background: #334155; color: #FFF; border: none; padding: 11px; border-radius: 8px; font-weight: bold; font-size: 13px; cursor: pointer;">Recordar después</button>
+                <button id="btnApplyUpdateNow" onclick="applyPcUpdateNow()" style="flex: 1.5; background: #00FF7F; color: #000; border: none; padding: 11px; border-radius: 8px; font-weight: 900; font-size: 13px; cursor: pointer; box-shadow: 0 4px 15px rgba(0, 255, 127, 0.5);">🔄 Actualizar Ahora</button>
+            </div>
+        </div>
+    </div>
+
     <div id="healthModal" class="modal-overlay" style="display: none; z-index: 100025;">
         <div class="dialog-card" style="max-width: 580px; width: 95%; max-height: 90vh; display: flex; flex-direction: column; padding: 18px;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 12px;">
@@ -9601,6 +10117,93 @@ function forwardMessageToChat(t, textPayload) {
             dispatchMessageObject(txt);
             showToast('⌚ Signos vitales compartidos.');
             document.getElementById('healthModal').style.display = 'none';
+        }
+
+    
+        // =========================================================================
+        // SISTEMA DE ACTUALIZACIÓN AUTOMÁTICA PARA PC (WINDOWS) Y WEB
+        // =========================================================================
+        const CURRENT_APP_VERSION_CODE = 56;
+        const CURRENT_APP_VERSION_NAME = "3.49";
+        let updateCountdownTimer = null;
+        let pendingUpdateData = null;
+
+        function listenForPcAndWebUpdates() {
+            try {
+                if (typeof db === 'undefined' || !db) return;
+                db.ref('app_updates').on('value', snap => {
+                    const data = snap.val();
+                    if (!data) return;
+                    const serverCode = parseInt(data.versionCode || 0);
+                    const serverName = data.versionName || '';
+                    const changelog = data.changelog || data.changeLog || 'Mejoras de estabilidad, rendimiento y nuevas funciones.';
+                    const isMandatory = (data.isMandatory === true || String(data.isMandatory) === 'true');
+
+                    if (serverCode > CURRENT_APP_VERSION_CODE) {
+                        console.log(`[NeoUpdate PC] Nueva versión en servidor: v${serverName} (${serverCode}) > local (${CURRENT_APP_VERSION_CODE})`);
+                        pendingUpdateData = { serverCode, serverName, changelog, isMandatory };
+                        showPcAutoUpdate(serverName, changelog, isMandatory);
+                    }
+                });
+            } catch (err) {
+                console.warn('Update listener error:', err);
+            }
+        }
+
+        function showPcAutoUpdate(serverName, changelog, isMandatory) {
+            const m = document.getElementById('pcUpdateModal');
+            if (!m) return;
+            const badge = document.getElementById('updateVersionBadge');
+            if (badge) badge.innerText = `Versión ${serverName} disponible (Tu versión actual: v${CURRENT_APP_VERSION_NAME})`;
+            
+            const clBox = document.getElementById('updateChangelogText');
+            if (clBox) clBox.innerText = changelog;
+            
+            const btnDismiss = document.getElementById('btnDismissUpdate');
+            if (btnDismiss) {
+                btnDismiss.style.display = isMandatory ? 'none' : 'block';
+            }
+
+            let count = 5;
+            const countSpan = document.getElementById('updateCountdownSecs');
+            if (countSpan) countSpan.innerText = count;
+
+            if (updateCountdownTimer) clearInterval(updateCountdownTimer);
+            updateCountdownTimer = setInterval(() => {
+                count--;
+                if (countSpan) countSpan.innerText = count;
+                if (count <= 0) {
+                    clearInterval(updateCountdownTimer);
+                    applyPcUpdateNow();
+                }
+            }, 1000);
+
+            m.style.display = 'flex';
+        }
+
+        function closeUpdateModal() {
+            if (updateCountdownTimer) clearInterval(updateCountdownTimer);
+            const m = document.getElementById('pcUpdateModal');
+            if (m) m.style.display = 'none';
+        }
+
+        function applyPcUpdateNow() {
+            if (updateCountdownTimer) clearInterval(updateCountdownTimer);
+            const countBox = document.getElementById('updateCountdownBox');
+            if (countBox) countBox.innerText = '⏳ Aplicando actualización más reciente...';
+
+            // 1. Limpiar Service Workers y cachés
+            if ('caches' in window) {
+                caches.keys().then(keys => Promise.all(keys.map(k => caches.delete(k)))).catch(() => {});
+            }
+
+            // 2. Si se ejecuta desde archivo local de PC (file:///)
+            if (window.location.protocol === 'file:') {
+                window.location.href = 'https://josuehg59-star.github.io/NeoMessage/?updated=' + Date.now();
+            } else {
+                const cleanUrl = window.location.origin + window.location.pathname + '?v=' + Date.now();
+                window.location.replace(cleanUrl);
+            }
         }
 
     </script>

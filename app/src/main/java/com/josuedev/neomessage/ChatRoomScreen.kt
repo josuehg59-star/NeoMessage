@@ -244,89 +244,99 @@ fun ChatRoomScreen(
             } catch (_: Exception) {}
         }
 
-        // 2. SINCRONIZACIÓN FIREBASE EN TIEMPO REAL
+        // 2. SINCRONIZACIÓN FIREBASE EN TIEMPO REAL (GUARDADO PERMANENTE EN EL CELULAR: NUNCA SE BORRA SOLO)
+        val cloudKnownMsgIds = java.util.Collections.synchronizedSet(mutableSetOf<String>())
         try {
             val listener = object : ChildEventListener {
                 override fun onChildAdded(snapshot: DataSnapshot, previousChildName: String?) {
-                    val m = snapshot.getValue(CloudMessage::class.java)
-                    if (m != null) {
-                        if (NeoDeletedMessagesManager.isMessageHiddenForMe(context, chatId, m.id, m.timestamp)) return
-                        val idx = firebaseMessages.indexOfFirst { it.id == m.id }
-                        if (idx == -1) {
-                            firebaseMessages.add(m)
-                            firebaseMessages.sortBy { it.timestamp }
-                        } else {
-                            firebaseMessages[idx] = m
+                    val rawKey = snapshot.key ?: ""
+                    val mRaw = snapshot.getValue(CloudMessage::class.java)
+                    if (mRaw == null || (mRaw.text.isBlank() && mRaw.senderId.isBlank() && mRaw.timestamp == 0L)) {
+                        // Limpiar únicamente subnodos huérfanos corruptos sin contenido
+                        if (rawKey.isNotEmpty() && rawKey != "messages") {
+                            try { snapshot.ref.removeValue() } catch (_: Exception) {}
                         }
-                        // SINCRONIZACIÓN CELULAR -> PC: copia de lo que envío desde este celular (la PC de mi cuenta la recoge)
-                        if (NeoUtils.sanitizeId(m.senderId).takeLast(10) == cleanMyId.takeLast(10) &&
-                            m.rank != "PC Desktop" && (System.currentTimeMillis() - m.timestamp) < 120_000L && cleanMyId.takeLast(10).length == 10) {
-                            try {
-                                FirebaseDatabase.getInstance(NetworkConfig.FIREBASE_DATABASE_URL).getReference("sync")
-                                    .child(cleanMyId.takeLast(10)).child(m.id)
-                                    .setValue(mapOf("origin" to "app", "chatId" to chatId, "msg" to m))
-                            } catch (_: Exception) {}
-                        }
-                        coroutineScope.launch(Dispatchers.IO) {
-                            try { dao?.insertMessage(m.toEntity(chatId)) } catch (_: Exception) {}
-                            try {
-                                context.getSharedPreferences("NeoLastRead", Context.MODE_PRIVATE)
-                                    .edit().putLong(chatId, System.currentTimeMillis()).apply()
-                            } catch (_: Exception) {}
-
-                            // NEOGRID BUZÓN LIMPIO CON ACK SEGURO:
-                            // 1. Confirmar que este celular ya guardó su copia permanente en SQLite Room
-                            val myKey = cleanMyId.takeLast(10)
-                            val sender10 = NeoUtils.sanitizeId(m.senderId).takeLast(10)
-                            if (myKey.isNotEmpty() && sender10 != myKey) {
-                                try { database.child(m.id).child("savedLocallyBy").child(myKey).setValue(true) } catch (_: Exception) {}
-                            }
-                            // 2. Auto-limpiar SOLO del buzón de Firebase si ya tiene ACK local confirmado + >24h de cortesía para PC
-                            //    (o >7 días vencido en tránsito). NUNCA se borra del SQLite local del celular ni del IndexedDB de la PC.
-                            val ageMs = System.currentTimeMillis() - m.timestamp
-                            val ackDelivered = m.deliveredTo.isNotEmpty() || m.readBy.isNotEmpty()
-                            val safeToPurgeRelay = (ackDelivered && ageMs > 24L * 3600L * 1000L) || (ageMs > 7L * 24L * 3600L * 1000L)
-                            if (safeToPurgeRelay && !m.isStarred) {
-                                try { database.child(m.id).removeValue() } catch (_: Exception) {}
-                            }
-                        }
-                        if (NeoUtils.sanitizeId(m.senderId).takeLast(10) != cleanMyId.takeLast(10) && m.deliveredTo[cleanMyId] != true) {
-                            try { database.child(m.id).child("deliveredTo").child(cleanMyId).setValue(true) } catch (_: Exception) {}
-                        }
-                        if (NeoUtils.sanitizeId(m.senderId).takeLast(10) != cleanMyId.takeLast(10)) {
-                            NeoBotManager.dispatchAutoReplyIfNeeded(
-                                context = context,
-                                chatId = chatId,
-                                senderId = m.senderId,
-                                myId = cleanMyId,
-                                incomingText = m.text,
-                                msgTimestamp = m.timestamp,
-                                msgId = m.id
-                            )
-                        }
+                        return
+                    }
+                    val m = if (mRaw.id.isBlank()) mRaw.copy(id = rawKey) else mRaw
+                    if (m.id.isBlank()) return
+                    cloudKnownMsgIds.add(m.id)
+                    if (NeoDeletedMessagesManager.isMessageHiddenForMe(context, chatId, m.id, m.timestamp)) return
+                    val idx = firebaseMessages.indexOfFirst { it.id == m.id }
+                    if (idx == -1) {
+                        firebaseMessages.add(m)
+                        firebaseMessages.sortBy { it.timestamp }
+                    } else {
+                        firebaseMessages[idx] = m
+                    }
+                    // SINCRONIZACIÓN CELULAR -> PC: copia de lo que envío desde este celular (la PC de mi cuenta la recoge)
+                    if (NeoUtils.sanitizeId(m.senderId).takeLast(10) == cleanMyId.takeLast(10) &&
+                        m.rank != "PC Desktop" && (System.currentTimeMillis() - m.timestamp) < 120_000L && cleanMyId.takeLast(10).length == 10) {
+                        try {
+                            FirebaseDatabase.getInstance(NetworkConfig.FIREBASE_DATABASE_URL).getReference("sync")
+                                .child(cleanMyId.takeLast(10)).child(m.id)
+                                .setValue(mapOf("origin" to "app", "chatId" to chatId, "msg" to m))
+                        } catch (_: Exception) {}
+                    }
+                    coroutineScope.launch(Dispatchers.IO) {
+                        // GUARDADO PERMANENTE EN SQLITE ROOM + ESPEJO LOCAL (LEÍDOS Y ENVIADOS NUNCA EXPIRAN)
+                        try {
+                            dao?.insertMessage(m.toEntity(chatId))
+                            NeoBackupManager.autoBackupLatest(context)
+                        } catch (_: Exception) {}
+                        try {
+                            context.getSharedPreferences("NeoLastRead", Context.MODE_PRIVATE)
+                                .edit().putLong(chatId, System.currentTimeMillis()).apply()
+                        } catch (_: Exception) {}
+                    }
+                    if (NeoUtils.sanitizeId(m.senderId).takeLast(10) != cleanMyId.takeLast(10) && m.deliveredTo[cleanMyId] != true) {
+                        try { database.child(m.id).child("deliveredTo").child(cleanMyId).setValue(true) } catch (_: Exception) {}
+                    }
+                    if (NeoUtils.sanitizeId(m.senderId).takeLast(10) != cleanMyId.takeLast(10)) {
+                        NeoBotManager.dispatchAutoReplyIfNeeded(
+                            context = context,
+                            chatId = chatId,
+                            senderId = m.senderId,
+                            myId = cleanMyId,
+                            incomingText = m.text,
+                            msgTimestamp = m.timestamp,
+                            msgId = m.id
+                        )
                     }
                 }
                 override fun onChildChanged(snapshot: DataSnapshot, previousChildName: String?) {
-                    val m = snapshot.getValue(CloudMessage::class.java)
-                    if (m != null) {
-                        if (NeoDeletedMessagesManager.isMessageHiddenForMe(context, chatId, m.id, m.timestamp)) return
-                        val index = firebaseMessages.indexOfFirst { it.id == m.id }
-                        if (index != -1) firebaseMessages[index] = m else firebaseMessages.add(m)
-                        firebaseMessages.sortBy { it.timestamp }
-                        coroutineScope.launch(Dispatchers.IO) {
-                            try { dao?.insertMessage(m.toEntity(chatId)) } catch (_: Exception) {}
-                        }
+                    val rawKey = snapshot.key ?: ""
+                    val mRaw = snapshot.getValue(CloudMessage::class.java)
+                    if (mRaw == null || (mRaw.text.isBlank() && mRaw.senderId.isBlank() && mRaw.timestamp == 0L)) return
+                    val m = if (mRaw.id.isBlank()) mRaw.copy(id = rawKey) else mRaw
+                    if (m.id.isBlank()) return
+                    cloudKnownMsgIds.add(m.id)
+                    if (NeoDeletedMessagesManager.isMessageHiddenForMe(context, chatId, m.id, m.timestamp)) return
+                    val index = firebaseMessages.indexOfFirst { it.id == m.id }
+                    if (index != -1) firebaseMessages[index] = m else firebaseMessages.add(m)
+                    firebaseMessages.sortBy { it.timestamp }
+                    coroutineScope.launch(Dispatchers.IO) {
+                        try {
+                            dao?.insertMessage(m.toEntity(chatId))
+                            NeoBackupManager.autoBackupLatest(context)
+                        } catch (_: Exception) {}
                     }
                 }
                 override fun onChildRemoved(snapshot: DataSnapshot) {
-                    // Cuando Firebase limpia automáticamente mensajes ya entregados para ahorrar MB/GB,
-                    // CONSERVAMOS el respaldo local en SQLite Room y en pantalla.
+                    val rawKey = snapshot.key ?: ""
+                    if (rawKey.isNotEmpty()) cloudKnownMsgIds.remove(rawKey)
+                    // NUNCA borrar de SQLite salvo cuando el autor eliminó explícitamente el mensaje para todos
                     val m = snapshot.getValue(CloudMessage::class.java)
                     if (m != null && (m.isDeletedForEveryone || m.text == "[DELETED]")) {
-                        val mid = m.id
-                        firebaseMessages.removeAll { it.id == mid }
-                        coroutineScope.launch(Dispatchers.IO) {
-                            try { dao?.deleteMessageById(mid) } catch (_: Exception) {}
+                        val mid = m.id.ifBlank { rawKey }
+                        if (mid.isNotEmpty()) {
+                            firebaseMessages.removeAll { it.id == mid }
+                            coroutineScope.launch(Dispatchers.IO) {
+                                try {
+                                    dao?.deleteMessageById(mid)
+                                    NeoBackupManager.autoBackupLatest(context, force = true)
+                                } catch (_: Exception) {}
+                            }
                         }
                     }
                 }
@@ -335,7 +345,7 @@ fun ChatRoomScreen(
                     NetworkConfig.handleDatabaseError(error)
                 }
             }
-            database.limitToLast(300).addChildEventListener(listener)
+            database.limitToLast(500).addChildEventListener(listener)
         } catch (_: Exception) {}
 
         // 3. ESCUCHA ACTIVA DE RELAY SOBERANO ($0.00 COSTO)
@@ -494,10 +504,11 @@ fun ChatRoomScreen(
                 firebaseMessages.sortBy { it.timestamp }
             }
 
-            // 2. PERSISTENCIA LOCAL EN SQLITE ROOM (SIEMPRE DISPONIBLE OFFLINE)
+            // 2. PERSISTENCIA LOCAL PERMANENTE EN SQLITE ROOM + ESPEJO LOCAL (SIEMPRE DISPONIBLE OFFLINE)
             coroutineScope.launch(Dispatchers.IO) {
                 try {
                     dao?.insertMessage(msg.toEntity(chatId))
+                    NeoBackupManager.autoBackupLatest(context)
                 } catch (e: Exception) {
                     android.util.Log.e("NEO_LOCAL_DB", "Error saving local message: ${e.message}")
                 }
@@ -1258,15 +1269,34 @@ fun ChatRoomScreen(
                 }
             }
 
-            // PROTOCOLO DE LECTURA (MARCAR COMO VISTO / DOBLE PALOMITA)
+            // PROTOCOLO DE LECTURA (MARCAR COMO VISTO / DOBLE PALOMITA Y PERSISTIR LEÍDOS EN SQLITE ROOM)
             LaunchedEffect(firebaseMessages.size) {
-                firebaseMessages.filter { 
-                    NeoUtils.sanitizeId(it.senderId).takeLast(10) != cleanMyId.takeLast(10) && it.readBy[cleanMyId] != true 
-                }.forEach { msg ->
-                    if (readReceiptsEnabled) {
-                        database.child(msg.id).child("readBy").child(cleanMyId).setValue(true)
+                val unreadIncoming = firebaseMessages.filter {
+                    it.id.isNotBlank() &&
+                    NeoUtils.sanitizeId(it.senderId).takeLast(10) != cleanMyId.takeLast(10) &&
+                    it.readBy[cleanMyId] != true &&
+                    it.readBy["read"] != true
+                }
+                if (unreadIncoming.isNotEmpty()) {
+                    coroutineScope.launch(Dispatchers.IO) {
+                        unreadIncoming.forEach { msg ->
+                            val updatedMsg = msg.copy(
+                                readBy = msg.readBy + (cleanMyId to true),
+                                deliveredTo = msg.deliveredTo + (cleanMyId to true)
+                            )
+                            try { dao?.insertMessage(updatedMsg.toEntity(chatId)) } catch (_: Exception) {}
+                            // Actualizar en Firebase únicamente si el mensaje existe en Firebase (evita crear subnodos vacíos)
+                            database.child(msg.id).child("id").get().addOnSuccessListener { idSnap ->
+                                if (idSnap.exists()) {
+                                    if (readReceiptsEnabled) {
+                                        database.child(msg.id).child("readBy").child(cleanMyId).setValue(true)
+                                    }
+                                    database.child(msg.id).child("deliveredTo").child(cleanMyId).setValue(true)
+                                }
+                            }
+                        }
+                        NeoBackupManager.autoBackupLatest(context)
                     }
-                    database.child(msg.id).child("deliveredTo").child(cleanMyId).setValue(true)
                 }
             }
 
@@ -1294,7 +1324,7 @@ fun ChatRoomScreen(
                             }
                         }
                     }
-                    val isMine = NeoUtils.sanitizeId(msg.senderId) == cleanMyId
+                    val isMine = NeoUtils.sanitizeId(msg.senderId).takeLast(10) == cleanMyId.takeLast(10) && cleanMyId.isNotEmpty()
                     val isReadByOther = msg.readBy.keys.any { NeoUtils.sanitizeId(it).takeLast(10) != cleanMyId.takeLast(10) }
                     val isDeliveredToOther = msg.deliveredTo.keys.any { NeoUtils.sanitizeId(it).takeLast(10) != cleanMyId.takeLast(10) }
 

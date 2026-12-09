@@ -17,9 +17,45 @@ import java.net.URL
  */
 object NeoBackupManager {
     private val scope = CoroutineScope(Dispatchers.IO)
+    @Volatile
+    private var lastAutoBackupMs = 0L
+
+    private fun entityToJson(entity: MessageEntity): JSONObject = JSONObject().apply {
+        put("id", entity.id)
+        put("chatId", entity.chatId)
+        put("text", entity.text)
+        put("timestamp", entity.timestamp)
+        put("senderId", entity.senderId)
+        put("senderName", entity.senderName)
+        put("isDeletedForEveryone", entity.isDeletedForEveryone)
+        put("isStarred", entity.isStarred)
+        if (entity.replyToText != null) put("replyToText", entity.replyToText)
+        if (entity.replyToSender != null) put("replyToSender", entity.replyToSender)
+        put("isRead", entity.isRead)
+        put("isDelivered", entity.isDelivered)
+        put("isEdited", entity.isEdited)
+        put("reactionsRaw", entity.reactionsRaw)
+    }
+
+    private fun jsonToEntity(obj: JSONObject): MessageEntity = MessageEntity(
+        id = obj.getString("id"),
+        chatId = obj.getString("chatId"),
+        text = obj.getString("text"),
+        timestamp = obj.getLong("timestamp"),
+        senderId = obj.getString("senderId"),
+        senderName = obj.optString("senderName", ""),
+        isDeletedForEveryone = obj.optBoolean("isDeletedForEveryone", false),
+        isStarred = obj.optBoolean("isStarred", false),
+        replyToText = obj.optString("replyToText", "").takeIf { it.isNotEmpty() },
+        replyToSender = obj.optString("replyToSender", "").takeIf { it.isNotEmpty() },
+        isRead = obj.optBoolean("isRead", false),
+        isDelivered = obj.optBoolean("isDelivered", false),
+        isEdited = obj.optBoolean("isEdited", false),
+        reactionsRaw = obj.optString("reactionsRaw", "")
+    )
 
     /**
-     * Genera un respaldo cifrado local de todos los chats y mensajes.
+     * Genera un respaldo cifrado local de todos los chats y mensajes (leídos y enviados).
      * Costo: $0. Privacidad: 100% en el teléfono del usuario.
      */
     fun createLocalEncryptedBackup(context: Context, onComplete: (File?) -> Unit) {
@@ -29,21 +65,11 @@ object NeoBackupManager {
                 val messages = db.messageDao().getAllMessagesDirect()
 
                 val rootJson = JSONObject()
-                rootJson.put("version", "TITAN-BACKUP-v2")
+                rootJson.put("version", "TITAN-BACKUP-v3")
                 rootJson.put("timestamp", System.currentTimeMillis())
 
                 val array = JSONArray()
-                messages.forEach { entity ->
-                    val obj = JSONObject().apply {
-                        put("id", entity.id)
-                        put("chatId", entity.chatId)
-                        put("text", entity.text)
-                        put("timestamp", entity.timestamp)
-                        put("senderId", entity.senderId)
-                        put("senderName", entity.senderName)
-                    }
-                    array.put(obj)
-                }
+                messages.forEach { entity -> array.put(entityToJson(entity)) }
                 rootJson.put("messages", array)
 
                 val encryptedData = NeoTripleShieldManager.encryptMessage(rootJson.toString())
@@ -65,35 +91,29 @@ object NeoBackupManager {
 
     /**
      * Respaldo automático persistente en almacenamiento del dispositivo.
-     * Sobrevive a actualizaciones de la app.
+     * Guarda TODOS los mensajes leídos y enviados permanentemente hasta que el usuario los borre.
      */
-    fun autoBackupLatest(context: Context) {
+    fun autoBackupLatest(context: Context, force: Boolean = false) {
+        val now = System.currentTimeMillis()
+        if (!force && (now - lastAutoBackupMs) < 4000L) return
+        lastAutoBackupMs = now
+        val appCtx = context.applicationContext
         scope.launch {
             try {
-                val db = AppDatabase.getDatabase(context)
+                val db = AppDatabase.getDatabase(appCtx)
                 val messages = db.messageDao().getAllMessagesDirect()
                 if (messages.isEmpty()) return@launch
 
                 val rootJson = JSONObject()
-                rootJson.put("version", "TITAN-PERSISTENT-v1")
+                rootJson.put("version", "TITAN-PERSISTENT-v3")
                 rootJson.put("timestamp", System.currentTimeMillis())
 
                 val array = JSONArray()
-                messages.forEach { entity ->
-                    val obj = JSONObject().apply {
-                        put("id", entity.id)
-                        put("chatId", entity.chatId)
-                        put("text", entity.text)
-                        put("timestamp", entity.timestamp)
-                        put("senderId", entity.senderId)
-                        put("senderName", entity.senderName)
-                    }
-                    array.put(obj)
-                }
+                messages.forEach { entity -> array.put(entityToJson(entity)) }
                 rootJson.put("messages", array)
 
                 val encryptedData = NeoTripleShieldManager.encryptMessage(rootJson.toString())
-                val backupFolder = File(context.getExternalFilesDir(null), "NeoMessenger/Backups")
+                val backupFolder = File(appCtx.getExternalFilesDir(null), "NeoMessenger/Backups")
                 if (!backupFolder.exists()) backupFolder.mkdirs()
 
                 val backupFile = File(backupFolder, "persistent_latest.neobackup")
@@ -103,35 +123,39 @@ object NeoBackupManager {
     }
 
     /**
-     * Restauración automática al iniciar la app si la base de datos local estuviera vacía.
+     * Restauración y fusión automática al iniciar la app: recupera cualquier mensaje leído o enviado
+     * del espejo local que no haya sido borrado explícitamente por el usuario.
      */
     fun autoRestoreIfEmpty(context: Context) {
+        val appCtx = context.applicationContext
         scope.launch {
             try {
-                val db = AppDatabase.getDatabase(context)
-                val current = db.messageDao().getAllMessagesDirect()
-                if (current.isNotEmpty()) return@launch
-
-                val backupFolder = File(context.getExternalFilesDir(null), "NeoMessenger/Backups")
+                val backupFolder = File(appCtx.getExternalFilesDir(null), "NeoMessenger/Backups")
                 val backupFile = File(backupFolder, "persistent_latest.neobackup")
                 if (!backupFile.exists() || backupFile.length() == 0L) return@launch
+
+                val db = AppDatabase.getDatabase(appCtx)
+                val existingIds = db.messageDao().getAllMessagesDirect().map { it.id }.toHashSet()
 
                 val encryptedText = backupFile.readText()
                 val decryptedJson = NeoTripleShieldManager.decryptMessage(encryptedText)
                 val rootJson = JSONObject(decryptedJson)
                 val array = rootJson.optJSONArray("messages") ?: JSONArray()
 
+                val toInsert = mutableListOf<MessageEntity>()
                 for (i in 0 until array.length()) {
                     val obj = array.getJSONObject(i)
-                    val entity = MessageEntity(
-                        id = obj.getString("id"),
-                        chatId = obj.getString("chatId"),
-                        text = obj.getString("text"),
-                        timestamp = obj.getLong("timestamp"),
-                        senderId = obj.getString("senderId"),
-                        senderName = obj.optString("senderName", "")
-                    )
-                    db.messageDao().insertMessage(entity)
+                    val mid = obj.optString("id", "")
+                    val cId = obj.optString("chatId", "")
+                    val ts = obj.optLong("timestamp", 0L)
+                    if (mid.isNotEmpty() && cId.isNotEmpty() && !existingIds.contains(mid)) {
+                        if (!NeoDeletedMessagesManager.isMessageHiddenForMe(appCtx, cId, mid, ts)) {
+                            toInsert.add(jsonToEntity(obj))
+                        }
+                    }
+                }
+                if (toInsert.isNotEmpty()) {
+                    db.messageDao().insertMessages(toInsert)
                 }
             } catch (_: Exception) {}
         }

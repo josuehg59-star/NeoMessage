@@ -1,5 +1,28 @@
-import urllib.request, json, time, sys, traceback
+import urllib.request, json, time, sys, os, socket, traceback
 from neobot_engine import clean_text, parse_order_items, CARTS
+
+# Candado de instancia única en PC: evita que dos procesos Python reenvíen respuestas duplicadas
+SINGLE_INSTANCE_SOCKET = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+try:
+    SINGLE_INSTANCE_SOCKET.bind(("127.0.0.1", 47921))
+except OSError:
+    print("ℹ️ Ya existe una instancia activa de bot_server_daemon.py en esta PC. Saliendo sin duplicar.")
+    sys.exit(0)
+
+ANSWERED_DB_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "answered_bot_ids.json")
+try:
+    ANSWERED_IDS = set(json.load(open(ANSWERED_DB_FILE, "r", encoding="utf-8")))
+except Exception:
+    ANSWERED_IDS = set()
+
+def mark_bot_answered(reply_id):
+    ANSWERED_IDS.add(reply_id)
+    try:
+        trimmed = list(ANSWERED_IDS)[-5000:]
+        with open(ANSWERED_DB_FILE, "w", encoding="utf-8") as f:
+            json.dump(trimmed, f)
+    except Exception:
+        pass
 
 if sys.stdout.encoding != 'utf-8':
     try:
@@ -222,11 +245,17 @@ def check_cycle():
             continue
 
         # Si el destinatario sí tiene bot activo:
-        msg_id = last_msg.get("id", str(last_msg.get("timestamp", int(time.time()*1000))))
+        msg_ts = int(last_msg.get("timestamp", 0) or 0)
+        now_ms = int(time.time() * 1000)
+        # NUNCA reenviar respuesta a mensajes antiguos (> 2 minutos)
+        if msg_ts <= 0 or abs(now_ms - msg_ts) > 120000:
+            continue
+        msg_id = last_msg.get("id", str(msg_ts))
         reply_id = f"bot_{msg_id}"
 
-        # Verificar si ya se respondió a este mensaje
-        if reply_id not in messages:
+        # Verificar en memoria/disco y en Firebase que no se haya respondido antes
+        if reply_id not in messages and reply_id not in ANSWERED_IDS:
+            mark_bot_answered(reply_id)
             text_in = last_msg.get("text", "")
             if text_in.startswith("[NEO_") or text_in.startswith("[SYSTEM]"):
                 continue
@@ -259,52 +288,11 @@ LAST_CLEAN_TIME = 0
 CLEAN_INTERVAL_SECONDS = 3600 * 4 # Auto-limpieza cada 4 horas
 
 def auto_clean_transit_cloud():
-    global LAST_CLEAN_TIME
-    now = time.time()
-    if now - LAST_CLEAN_TIME < CLEAN_INTERVAL_SECONDS:
-        return
-    
-    LAST_CLEAN_TIME = now
-    print("\n🧹 [MANTENIMIENTO SOBERANO] Iniciando auto-limpieza preventiva de Firebase...")
-    try:
-        url = f"{FIREBASE_URL}/chats.json"
-        req = urllib.request.Request(url)
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            data = json.loads(resp.read().decode('utf-8'))
-        
-        if not data or not isinstance(data, dict):
-            return
+    # Desactivado por regla soberana: NUNCA borrar mensajes automáticamente.
+    # Solo el usuario decide cuándo borrar sus mensajes.
+    return
 
-        total_cleaned = 0
-        for chat_id, chat_data in data.items():
-            if not isinstance(chat_data, dict):
-                continue
-            messages = chat_data.get("messages", {})
-            if not isinstance(messages, dict) or len(messages) <= 50:
-                continue
-            
-            # Ordenar mensajes por timestamp
-            sorted_items = sorted(messages.items(), key=lambda x: x[1].get("timestamp", 0) if isinstance(x[1], dict) else 0)
-            
-            # Mantener los últimos 50 intactos (búfer de tránsito oficial para la app)
-            # Todo lo anterior a los últimos 50 ya está resguardado en SQLite de los teléfonos
-            excess = sorted_items[:-50]
-            for msg_id, msg_body in excess:
-                try:
-                    del_url = f"{FIREBASE_URL}/chats/{chat_id}/messages/{msg_id}.json"
-                    d_req = urllib.request.Request(del_url, method='DELETE')
-                    with urllib.request.urlopen(d_req, timeout=5):
-                        total_cleaned += 1
-                except Exception:
-                    pass
-
-        print(f"✨ [MANTENIMIENTO FINALIZADO] Se depuraron {total_cleaned} mensajes antiguos de la nube.")
-        print(f"📦 Firebase permanece 100% ligero (< 5 MB) y dentro de la cuota gratuita para siempre.\n")
-    except Exception as e:
-        print(f"⚠️ [Mantenimiento omitido]: {e}")
-
-def loop():
-    while True:
+while True:
         try:
             check_cycle()
             auto_clean_transit_cloud()
