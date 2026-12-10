@@ -244,8 +244,19 @@ fun ChatRoomScreen(
             } catch (_: Exception) {}
         }
 
-        // 2. SINCRONIZACIÓN FIREBASE EN TIEMPO REAL (GUARDADO PERMANENTE EN EL CELULAR: NUNCA SE BORRA SOLO)
+        // 2. SINCRONIZACIÓN FIREBASE EN TIEMPO REAL (SOLO NO LEÍDOS EN FIREBASE; LEÍDOS Y ENVIADOS PERMANENTES EN EL CELULAR)
         val cloudKnownMsgIds = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+        var hasLinkedPc = false
+        if (cleanMyId.takeLast(10).length == 10) {
+            try {
+                FirebaseDatabase.getInstance(NetworkConfig.FIREBASE_DATABASE_URL)
+                    .getReference("linked_devices").child(cleanMyId.takeLast(10))
+                    .addListenerForSingleValueEvent(object : ValueEventListener {
+                        override fun onDataChange(s: DataSnapshot) { hasLinkedPc = s.exists() && s.childrenCount > 0 }
+                        override fun onCancelled(e: DatabaseError) {}
+                    })
+            } catch (_: Exception) {}
+        }
         try {
             val listener = object : ChildEventListener {
                 override fun onChildAdded(snapshot: DataSnapshot, previousChildName: String?) {
@@ -269,8 +280,8 @@ fun ChatRoomScreen(
                     } else {
                         firebaseMessages[idx] = m
                     }
-                    // SINCRONIZACIÓN CELULAR -> PC: copia de lo que envío desde este celular (la PC de mi cuenta la recoge)
-                    if (NeoUtils.sanitizeId(m.senderId).takeLast(10) == cleanMyId.takeLast(10) &&
+                    // SINCRONIZACIÓN CELULAR -> PC (únicamente si el usuario tiene PC vinculada, para no ocupar Firebase sync/)
+                    if (hasLinkedPc && NeoUtils.sanitizeId(m.senderId).takeLast(10) == cleanMyId.takeLast(10) &&
                         m.rank != "PC Desktop" && (System.currentTimeMillis() - m.timestamp) < 120_000L && cleanMyId.takeLast(10).length == 10) {
                         try {
                             FirebaseDatabase.getInstance(NetworkConfig.FIREBASE_DATABASE_URL).getReference("sync")
@@ -288,6 +299,12 @@ fun ChatRoomScreen(
                             context.getSharedPreferences("NeoLastRead", Context.MODE_PRIVATE)
                                 .edit().putLong(chatId, System.currentTimeMillis()).apply()
                         } catch (_: Exception) {}
+                        // Si es chat consigo mismo ("Mis Notas Personales"), ya quedó guardado en SQLite; limpiar de Firebase en 4s
+                        val isSelfNote = !isGroup && otherCleanId.takeLast(10) == cleanMyId.takeLast(10)
+                        if (isSelfNote) {
+                            kotlinx.coroutines.delay(4000L)
+                            try { database.child(m.id).removeValue() } catch (_: Exception) {}
+                        }
                     }
                     if (NeoUtils.sanitizeId(m.senderId).takeLast(10) != cleanMyId.takeLast(10) && m.deliveredTo[cleanMyId] != true) {
                         try { database.child(m.id).child("deliveredTo").child(cleanMyId).setValue(true) } catch (_: Exception) {}
@@ -564,16 +581,21 @@ fun ChatRoomScreen(
                     )
                 }
 
-                // 4. ENTREGA INMEDIATA EN TIEMPO REAL VÍA FIREBASE + AVISO LIGERO INBOX (< 200 BYTES)
+                // 4. ENTREGA INMEDIATA EN TIEMPO REAL VÍA FIREBASE (SE LIMPIARÁ AUTOMÁTICAMENTE EN CUANTO EL RECEPTOR LO LEA Y LO GUARDE)
                 try {
                     database.child(msgId).setValue(msg)
-                    // Sincronizar inmediatamente con PC
-                    try {
-                        com.google.firebase.database.FirebaseDatabase.getInstance(NetworkConfig.FIREBASE_DATABASE_URL)
-                            .getReference("sync").child(cleanMyId.takeLast(10)).child(msgId).setValue(
-                                mapOf("origin" to "app", "chatId" to chatId, "msg" to msg)
-                            )
-                    } catch (_: Exception) {}
+                    // Sincronizar con PC únicamente si esta cuenta tiene una PC vinculada
+                    val myP10 = cleanMyId.takeLast(10)
+                    if (myP10.length == 10) {
+                        val fbRoot = com.google.firebase.database.FirebaseDatabase.getInstance(NetworkConfig.FIREBASE_DATABASE_URL)
+                        fbRoot.getReference("linked_devices").child(myP10).get().addOnSuccessListener { ldSnap ->
+                            if (ldSnap.exists() && ldSnap.childrenCount > 0) {
+                                fbRoot.getReference("sync").child(myP10).child(msgId).setValue(
+                                    mapOf("origin" to "app", "chatId" to chatId, "msg" to msg)
+                                )
+                            }
+                        }
+                    }
                     if (!isGroup && otherCleanId.length >= 10) {
                         val inboxNotice = mapOf(
                             "id" to msgId,
@@ -1269,7 +1291,10 @@ fun ChatRoomScreen(
                 }
             }
 
-            // PROTOCOLO DE LECTURA (MARCAR COMO VISTO / DOBLE PALOMITA Y PERSISTIR LEÍDOS EN SQLITE ROOM)
+            // PROTOCOLO DE LECTURA SOBERANO:
+            // 1) Guarda el mensaje leído PERMANENTEMENTE en SQLite Room + respaldo local del celular.
+            // 2) Confirma ✓✓ azul al remitente vía read_ack (< 80 bytes).
+            // 3) Limpia el mensaje de Firebase en cuanto ya fue leído y respaldado localmente (en Firebase SOLO quedan los NO leídos / pendientes).
             LaunchedEffect(firebaseMessages.size) {
                 val unreadIncoming = firebaseMessages.filter {
                     it.id.isNotBlank() &&
@@ -1278,20 +1303,64 @@ fun ChatRoomScreen(
                     it.readBy["read"] != true
                 }
                 if (unreadIncoming.isNotEmpty()) {
+                    val fbRoot = FirebaseDatabase.getInstance(NetworkConfig.FIREBASE_DATABASE_URL)
+                    val myP10 = cleanMyId.takeLast(10)
+                    // Actualizar estado en memoria inmediatamente para no reprocesar
+                    unreadIncoming.forEach { msg ->
+                        val i = firebaseMessages.indexOfFirst { it.id == msg.id }
+                        if (i != -1) {
+                            firebaseMessages[i] = msg.copy(
+                                readBy = msg.readBy + (cleanMyId to true),
+                                deliveredTo = msg.deliveredTo + (cleanMyId to true)
+                            )
+                        }
+                    }
                     coroutineScope.launch(Dispatchers.IO) {
+                        var hasPcLinked = false
+                        if (myP10.length == 10) {
+                            try {
+                                val s = com.google.android.gms.tasks.Tasks.await(fbRoot.getReference("linked_devices").child(myP10).get(), 4, java.util.concurrent.TimeUnit.SECONDS)
+                                hasPcLinked = s.exists() && s.childrenCount > 0
+                            } catch (_: Exception) {}
+                        }
                         unreadIncoming.forEach { msg ->
                             val updatedMsg = msg.copy(
                                 readBy = msg.readBy + (cleanMyId to true),
                                 deliveredTo = msg.deliveredTo + (cleanMyId to true)
                             )
+                            // 1. Guardado PERMANENTE en SQLite del celular (jamás se borra hasta que el usuario lo elimine)
                             try { dao?.insertMessage(updatedMsg.toEntity(chatId)) } catch (_: Exception) {}
-                            // Actualizar en Firebase únicamente si el mensaje existe en Firebase (evita crear subnodos vacíos)
+
+                            // 1.1 Si este receptor también tiene PC vinculada, dejarle su copia en sync/ antes de limpiar Firebase
+                            if (hasPcLinked && myP10.length == 10) {
+                                try {
+                                    fbRoot.getReference("sync").child(myP10).child(msg.id)
+                                        .setValue(mapOf("origin" to "app", "chatId" to chatId, "msg" to updatedMsg))
+                                } catch (_: Exception) {}
+                            }
+
+                            // 2. Avisar ✓✓ azul al remitente
+                            val sender10 = NeoUtils.sanitizeId(msg.senderId).takeLast(10)
+                            if (readReceiptsEnabled && sender10.length == 10 && sender10 != myP10) {
+                                try {
+                                    fbRoot.getReference("read_ack").child(sender10).child(msg.id)
+                                        .setValue(mapOf("chatId" to chatId, "reader" to myP10, "ts" to System.currentTimeMillis()))
+                                } catch (_: Exception) {}
+                            }
+
+                            // Actualizar readBy en vivo y limpiar de Firebase a los 4 segundos (solo quedan en Firebase los NO leídos)
                             database.child(msg.id).child("id").get().addOnSuccessListener { idSnap ->
                                 if (idSnap.exists()) {
                                     if (readReceiptsEnabled) {
                                         database.child(msg.id).child("readBy").child(cleanMyId).setValue(true)
                                     }
                                     database.child(msg.id).child("deliveredTo").child(cleanMyId).setValue(true)
+                                    if (!isGroup) {
+                                        coroutineScope.launch(Dispatchers.IO) {
+                                            kotlinx.coroutines.delay(4000L)
+                                            try { database.child(msg.id).removeValue() } catch (_: Exception) {}
+                                        }
+                                    }
                                 }
                             }
                         }

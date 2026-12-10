@@ -31,6 +31,12 @@ interface MessageDao {
     @Query("SELECT * FROM messages ORDER BY timestamp ASC")
     suspend fun getAllMessagesDirect(): List<MessageEntity>
 
+    @Query("SELECT * FROM messages ORDER BY timestamp ASC")
+    fun observeAllMessages(): Flow<List<MessageEntity>>
+
+    @Query("UPDATE messages SET isRead = 1, isDelivered = 1 WHERE id = :id")
+    suspend fun markMessageAsReadById(id: String)
+
     @Query("SELECT DISTINCT chatId FROM messages")
     suspend fun getDistinctChatIds(): List<String>
 

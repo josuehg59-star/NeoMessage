@@ -3743,22 +3743,46 @@
 
                     let fileSourceUrl = b64DataUrl;
                     if (sizeBytes > 350 * 1024) {
-                        showToast(`🚀 Subiendo a la nube: ${fileName} (${sizeStr})...`);
-                        const fileId = 'vault_' + Date.now() + '_' + Math.random().toString(36).substring(2, 8);
-                        const pureB64 = b64DataUrl.split(',')[1] || '';
-                        const vaultUrl = `https://neomessage-19ab4-default-rtdb.firebaseio.com/file_vault/${fileId}.json`;
-                        await fetch(vaultUrl, {
-                            method: 'PUT',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({
-                                name: fileName,
-                                size: sizeBytes,
-                                mime: file.type || getMimeByName(fileName),
-                                data: pureB64,
-                                timestamp: Date.now()
-                            })
-                        });
-                        fileSourceUrl = vaultUrl;
+                        let uploadedVia1TB = false;
+                        try {
+                            const srvSnap = await db.ref('server_config').once('value');
+                            const srvCfg = srvSnap.val() || {};
+                            const relayBase = String(srvCfg.primaryRelayUrl || '').replace(/\/+$/, '');
+                            const srvFresh = !srvCfg.updatedAt || (Date.now() - Number(srvCfg.updatedAt)) < (12 * 3600 * 1000);
+                            if (relayBase && relayBase.startsWith('http') && srvFresh) {
+                                showToast(`⚡ Subiendo a Servidor 1TB (0 GB Firebase): ${fileName}...`);
+                                const upResp = await fetch(`${relayBase}/upload`, {
+                                    method: 'POST',
+                                    headers: { 'X-File-Name': encodeURIComponent(fileName) },
+                                    body: file
+                                });
+                                if (upResp.ok) {
+                                    const upJson = await upResp.json();
+                                    if (upJson && (upJson.url || upJson.fileId)) {
+                                        fileSourceUrl = upJson.url || `${relayBase}/file/${upJson.fileId}`;
+                                        uploadedVia1TB = true;
+                                    }
+                                }
+                            }
+                        } catch (_) {}
+                        if (!uploadedVia1TB) {
+                            showToast(`🚀 Subiendo archivo: ${fileName} (${sizeStr})...`);
+                            const fileId = 'vault_' + Date.now() + '_' + Math.random().toString(36).substring(2, 8);
+                            const pureB64 = b64DataUrl.split(',')[1] || '';
+                            const vaultUrl = `https://neomessage-19ab4-default-rtdb.firebaseio.com/file_vault/${fileId}.json`;
+                            await fetch(vaultUrl, {
+                                method: 'PUT',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({
+                                    name: fileName,
+                                    size: sizeBytes,
+                                    mime: file.type || getMimeByName(fileName),
+                                    data: pureB64,
+                                    timestamp: Date.now()
+                                })
+                            });
+                            fileSourceUrl = vaultUrl;
+                        }
                     }
 
                     const docPayload = (typedCaption && index === 0)
@@ -5914,13 +5938,55 @@
             const myCleanPhone = String(myPhone || '').replace(/\D/g, '').slice(-10);
             if (!myCleanPhone) return;
 
-            // 1. Restaurar conversaciones respaldadas localmente en esta PC
+            // 1. Restaurar conversaciones respaldadas localmente en esta PC (localStorage + reconstrucción automática desde IndexedDB)
             try {
                 const cachedConvs = JSON.parse(localStorage.getItem('neo_web_convs_' + myCleanPhone) || '[]');
                 if (Array.isArray(cachedConvs) && cachedConvs.length > 0) {
                     conversations = cachedConvs;
                 }
             } catch (_) {}
+
+            // Reconstruir cualquier chat guardado en IndexedDB aunque Firebase ya se haya limpiado
+            Object.keys(neoMsgCache).forEach(cid => {
+                if (!cid || (!cid.includes(myCleanPhone) && !cid.startsWith('group_'))) return;
+                const msgs = Object.values(neoMsgCache[cid] || {}).sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
+                if (msgs.length === 0) return;
+                const lastM = msgs[msgs.length - 1];
+                const isGrp = cid.startsWith('group_');
+                const parts = cid.replace('private_', '').split('_');
+                const p0 = String(parts[0] || '').replace(/\D/g, '').slice(-10);
+                const p1 = String(parts[1] || '').replace(/\D/g, '').slice(-10);
+                const otherP = isGrp ? cid : (p0 === myCleanPhone ? p1 : p0);
+                const isSelfC = !isGrp && p0 === myCleanPhone && p1 === myCleanPhone;
+                if (!conversations.some(c => c.chatId === cid)) {
+                    conversations.push({
+                        chatId: cid,
+                        recipientPhone: isSelfC ? myPhone : otherP,
+                        name: isSelfC ? 'Mis Notas Personales (Tú)' : (isGrp ? 'Grupo' : resolveContactNameWeb(otherP, lastM.senderName)),
+                        lastText: formatPreviewText(lastM.text),
+                        timestamp: lastM.timestamp || 0,
+                        isGroup: isGrp,
+                        isSelf: isSelfC
+                    });
+                }
+            });
+
+            // Escuchar confirmaciones ligeras de lectura (✓✓ azul permanente en IndexedDB y limpieza inmediata)
+            db.ref(`read_ack/${myCleanPhone}`).off();
+            db.ref(`read_ack/${myCleanPhone}`).on('child_added', snap => {
+                const ack = snap.val() || {};
+                const mid = snap.key;
+                const cid = ack.chatId || '';
+                const reader = ack.reader || 'read';
+                if (mid && cid) {
+                    const mapNow = getLocalChatMessages(cid);
+                    if (mapNow[mid]) {
+                        mapNow[mid].readBy = Object.assign({}, mapNow[mid].readBy || {}, { [reader]: true });
+                        saveLocalChatMessages(cid, mapNow, false);
+                    }
+                }
+                snap.ref.remove().catch(() => {});
+            });
 
             const selfChatId = `private_${myPhone}_${myPhone}`;
             if (!conversations.some(c => c.chatId === selfChatId)) {
@@ -6683,13 +6749,40 @@
                         }
                     }
                     renderMessageBubble(m);
-                    // Marcar como leído en local y en Firebase (únicamente si el mensaje existe en la nube para no crear nodos vacíos)
+                    // PROTOCOLO DE LECTURA SOBERANO EN PC:
+                    // 1) Guarda permanentemente en IndexedDB de esta PC + sincroniza con tu celular (sync/)
+                    // 2) Confirma ✓✓ azul al remitente (read_ack)
+                    // 3) Limpia el mensaje de Firebase a los 4s para que en Firebase SOLO queden mensajes NO leídos / pendientes
                     const senderClean10 = String(m.senderId || '').replace(/\D/g, '').slice(-10);
-                    if (senderClean10 && senderClean10 !== myClean10 && (!m.readBy || (!m.readBy[myPhone] && !m.readBy[myClean10]))) {
-                        m.readBy = Object.assign({}, m.readBy || {}, { [myClean10]: true });
-                        if (cloudMsgs[m.id] && (cloudMsgs[m.id].text || cloudMsgs[m.id].timestamp)) {
-                            db.ref(`chats/${currentChatId}/messages/${m.id}/readBy/${myClean10}`).set(true);
+                    const existsInCloud = !!(cloudMsgs[m.id] && (cloudMsgs[m.id].text || cloudMsgs[m.id].timestamp));
+                    const isGroupChatNow = String(currentChatId).startsWith('group_');
+                    const isSelfChatNow = !isGroupChatNow && isSameSender(currentRecipient, myPhone);
+
+                    if (senderClean10 && senderClean10 !== myClean10) {
+                        if (!m.readBy || (!m.readBy[myPhone] && !m.readBy[myClean10])) {
+                            m.readBy = Object.assign({}, m.readBy || {}, { [myClean10]: true });
                         }
+                        if (existsInCloud) {
+                            const chatToClean = currentChatId;
+                            const midToClean = m.id;
+                            // Asegurar que el celular del receptor también reciba su copia permanente antes de limpiar Firebase
+                            if (myClean10.length === 10) {
+                                db.ref(`sync/${myClean10}/${midToClean}`).set({ origin: 'pc', chatId: chatToClean, msg: m });
+                            }
+                            db.ref(`chats/${chatToClean}/messages/${midToClean}/readBy/${myClean10}`).set(true);
+                            db.ref(`read_ack/${senderClean10}/${midToClean}`).set({ chatId: chatToClean, reader: myClean10, ts: Date.now() });
+                            if (!isGroupChatNow) {
+                                setTimeout(() => {
+                                    db.ref(`chats/${chatToClean}/messages/${midToClean}`).remove().catch(() => {});
+                                }, 4000);
+                            }
+                        }
+                    } else if (isSelfChatNow && existsInCloud) {
+                        const selfToClean = currentChatId;
+                        const midSelf = m.id;
+                        setTimeout(() => {
+                            db.ref(`chats/${selfToClean}/messages/${midSelf}`).remove().catch(() => {});
+                        }, 4000);
                     }
                 });
 
@@ -6764,15 +6857,19 @@
                 const el = document.getElementById('msg_' + msgId);
                 if (el) el.remove();
 
-                // 3. Marcar como eliminado / borrar en Firebase para que se elimine en el otro equipo
-                db.ref(`chats/${currentChatId}/messages/${msgId}`).update({
+                // 3. Enviar lápida ligera [DELETED] para que también se borre en el otro equipo y luego se auto-limpie de Firebase
+                const chatForDel = currentChatId;
+                db.ref(`chats/${chatForDel}/messages/${msgId}`).set({
+                    id: msgId,
                     text: '[DELETED]',
+                    senderId: myPhone,
+                    timestamp: Date.now(),
                     deleted: true,
                     isDeletedForEveryone: true
                 }).then(() => {
                     setTimeout(() => {
-                        db.ref(`chats/${currentChatId}/messages/${msgId}`).remove().catch(() => {});
-                    }, 4000);
+                        db.ref(`chats/${chatForDel}/messages/${msgId}`).remove().catch(() => {});
+                    }, 5000);
                 }).catch(() => {});
 
                 const remaining = Object.values(localMap).sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));

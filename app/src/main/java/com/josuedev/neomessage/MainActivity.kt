@@ -975,11 +975,31 @@ fun NeoMessageApp(savedPhone: String, savedName: String, needsBio: Boolean, vide
                             try {
                                 kotlinx.coroutines.runBlocking {
                                     AppDatabase.getDatabase(context).messageDao().insertMessage(syncMsg.toEntity(syncChatId))
+                                    NeoBackupManager.autoBackupLatest(context)
                                 }
                             } catch (_: Exception) {}
                         }.start()
                         snapshot.ref.removeValue()
                     } catch (_: Exception) {}
+                }
+                override fun onChildChanged(snapshot: com.google.firebase.database.DataSnapshot, previousChildName: String?) {}
+                override fun onChildRemoved(snapshot: com.google.firebase.database.DataSnapshot) {}
+                override fun onChildMoved(snapshot: com.google.firebase.database.DataSnapshot, previousChildName: String?) {}
+                override fun onCancelled(error: com.google.firebase.database.DatabaseError) {}
+            })
+
+            // --- CONFIRMACIONES LIGERAS DE LECTURA (✓✓ AZUL PERMANENTE EN SQLITE Y LIMPIEZA INMEDIATA EN FIREBASE) ---
+            db.getReference("read_ack").child(mySyncKey).addChildEventListener(object : com.google.firebase.database.ChildEventListener {
+                override fun onChildAdded(snapshot: com.google.firebase.database.DataSnapshot, previousChildName: String?) {
+                    val ackMsgId = snapshot.key ?: return
+                    Thread {
+                        try {
+                            kotlinx.coroutines.runBlocking {
+                                AppDatabase.getDatabase(context).messageDao().markMessageAsReadById(ackMsgId)
+                            }
+                        } catch (_: Exception) {}
+                    }.start()
+                    snapshot.ref.removeValue()
                 }
                 override fun onChildChanged(snapshot: com.google.firebase.database.DataSnapshot, previousChildName: String?) {}
                 override fun onChildRemoved(snapshot: com.google.firebase.database.DataSnapshot) {}

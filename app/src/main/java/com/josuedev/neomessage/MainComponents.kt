@@ -770,35 +770,37 @@ fun ChatsListScreen(
             else -> raw
         }
 
-        // B) Mensajes locales guardados en SQLite Room
+        // B) Mensajes locales guardados permanentemente en SQLite Room (flujo reactivo en tiempo real incluso con Firebase limpio)
         launch(Dispatchers.IO) {
             try {
-                val allEntities = dao?.getAllMessagesDirect() ?: emptyList()
-                val grouped = allEntities.groupBy { it.chatId }
-                withContext(Dispatchers.Main) {
-                    grouped.forEach { (cId, msgs) ->
-                        val lastMsg = msgs.maxByOrNull { it.timestamp }
-                        if (lastMsg != null) {
-                            val parts = cId.replace("private_", "").split("_")
-                            val rawOther = if (parts.size == 2) {
-                                if (NeoUtils.sanitizeId(parts[0]).takeLast(10) == myCleanId.takeLast(10)) parts[1] else parts[0]
-                            } else ""
-                                                        val otherPhone = NeoUtils.sanitizeId(rawOther).takeLast(10)
-                            val isSelfChat = cId == selfChatId || (parts.size == 2 && NeoUtils.sanitizeId(parts[0]).takeLast(10) == myCleanId.takeLast(10) && NeoUtils.sanitizeId(parts[1]).takeLast(10) == myCleanId.takeLast(10))
-                            val peerMsgName = msgs.lastOrNull {
-                                NeoUtils.sanitizeId(it.senderId).takeLast(10) != myCleanId.takeLast(10) && isValidPersonName(it.senderName)
-                            }?.senderName?.trim()
-                            
-                            val name = if (isSelfChat) "Mis Notas Personales (Tú)" else (spUserNames.getString(otherPhone, null)?.takeIf { isValidPersonName(it) }
-                                ?: spContacts.getString(otherPhone, null)?.takeIf { isValidPersonName(it) }
-                                ?: peerMsgName
-                                ?: if (otherPhone.isNotEmpty()) otherPhone else "Chat")
-                            val cleanSender = NeoUtils.sanitizeId(lastMsg.senderId).takeLast(10)
-                            val isFromOther = cleanSender.isNotEmpty() && cleanSender != myCleanId.takeLast(10)
-                            val spLastRead = context.getSharedPreferences("NeoLastRead", Context.MODE_PRIVATE)
-                            val isUnread = isFromOther && (lastMsg.timestamp > spLastRead.getLong(cId, 0L))
-                            val preview = (if (!isFromOther) "✓✓ " else "") + sanitizePreview(lastMsg.text)
-                            updateEntry(NeoChatEntry(name, cId, preview, lastMsg.timestamp, isUnread = isUnread, lastSenderId = lastMsg.senderId))
+                dao?.observeAllMessages()?.collect { allEntities ->
+                    val grouped = allEntities.groupBy { it.chatId }
+                    withContext(Dispatchers.Main) {
+                        grouped.forEach { (cId, msgs) ->
+                            val visibleMsgs = msgs.filter { !NeoDeletedMessagesManager.isMessageHiddenForMe(context, cId, it.id, it.timestamp) }
+                            val lastMsg = visibleMsgs.maxByOrNull { it.timestamp }
+                            if (lastMsg != null) {
+                                val parts = cId.replace("private_", "").split("_")
+                                val rawOther = if (parts.size == 2) {
+                                    if (NeoUtils.sanitizeId(parts[0]).takeLast(10) == myCleanId.takeLast(10)) parts[1] else parts[0]
+                                } else ""
+                                val otherPhone = NeoUtils.sanitizeId(rawOther).takeLast(10)
+                                val isSelfChat = cId == selfChatId || (parts.size == 2 && NeoUtils.sanitizeId(parts[0]).takeLast(10) == myCleanId.takeLast(10) && NeoUtils.sanitizeId(parts[1]).takeLast(10) == myCleanId.takeLast(10))
+                                val peerMsgName = visibleMsgs.lastOrNull {
+                                    NeoUtils.sanitizeId(it.senderId).takeLast(10) != myCleanId.takeLast(10) && isValidPersonName(it.senderName)
+                                }?.senderName?.trim()
+
+                                val name = if (isSelfChat) "Mis Notas Personales (Tú)" else (spUserNames.getString(otherPhone, null)?.takeIf { isValidPersonName(it) }
+                                    ?: spContacts.getString(otherPhone, null)?.takeIf { isValidPersonName(it) }
+                                    ?: peerMsgName
+                                    ?: if (otherPhone.isNotEmpty()) otherPhone else "Chat")
+                                val cleanSender = NeoUtils.sanitizeId(lastMsg.senderId).takeLast(10)
+                                val isFromOther = cleanSender.isNotEmpty() && cleanSender != myCleanId.takeLast(10)
+                                val spLastRead = context.getSharedPreferences("NeoLastRead", Context.MODE_PRIVATE)
+                                val isUnread = isFromOther && (lastMsg.timestamp > spLastRead.getLong(cId, 0L))
+                                val preview = (if (!isFromOther) "✓✓ " else "") + sanitizePreview(lastMsg.text)
+                                updateEntry(NeoChatEntry(name, cId, preview, lastMsg.timestamp, isUnread = isUnread, lastSenderId = lastMsg.senderId))
+                            }
                         }
                     }
                 }
