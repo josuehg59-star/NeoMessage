@@ -250,11 +250,16 @@ class NeoForegroundService : Service() {
                                 .addOnSuccessListener { msgSnap ->
                                     val fullMsg = msgSnap.getValue(CloudMessage::class.java)
                                     if (fullMsg != null) {
+                                        // 1. PRIMERO: Guardar en SQLite LOCAL de forma persistente
                                         serviceScope.launch(Dispatchers.IO) {
                                             try {
                                                 AppDatabase.getDatabase(this@NeoForegroundService).messageDao().insertMessage(fullMsg.toEntity(chatId))
                                             } catch (_: Exception) {}
                                         }
+                                        // 2. DESPUÉS: Sincronizar backup local
+                                        NeoBackupManager.autoBackupLatest(this@NeoForegroundService)
+                                        // 3. SOLAMENTE AHORA: Limpiar el aviso de Firebase (el mensaje ya está seguro en SQLite)
+                                        snapshot.ref.removeValue()
                                     }
                                 }
                         }

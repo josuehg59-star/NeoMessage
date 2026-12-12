@@ -913,11 +913,12 @@ fun NeoMessageApp(savedPhone: String, savedName: String, needsBio: Boolean, vide
                                 .addOnSuccessListener { msgSnap ->
                                     val fullMsg = msgSnap.getValue(CloudMessage::class.java)
                                     if (fullMsg != null) {
-                                        Thread {
-                                            try {
-                                                kotlinx.coroutines.runBlocking { AppDatabase.getDatabase(context).messageDao().insertMessage(fullMsg.toEntity(chatId)) }
-                                            } catch (_: Exception) {}
-                                        }.start()
+                                        // 1. PRIMERO: Guardar en SQLite LOCAL de forma persistente
+                                        kotlinx.coroutines.runBlocking { AppDatabase.getDatabase(context).messageDao().insertMessage(fullMsg.toEntity(chatId)) }
+                                        // 2. DESPUÉS: Sincronizar backup local
+                                        NeoBackupManager.autoBackupLatest(context)
+                                        // 3. SOLAMENTE AHORA: Limpiar el aviso de Firebase (el mensaje ya está seguro en SQLite)
+                                        snapshot.ref.removeValue()
                                     }
                                 }
                         }
